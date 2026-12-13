@@ -190,12 +190,21 @@ class KristalTokenizer:
         """Türkçeye uygun küçültme: İ→i, I→ı, diğerleri Python .lower()."""
         return unicodedata.normalize("NFC", text.translate(self._TR_LOWER).lower())
 
+    _CIRCUMFLEX_MAP = {"â": "a", "î": "i", "û": "u"}
+
     def _encode_entity_chars(self, word: str, preserve_case: bool = False) -> List[int]:
         """Encodes an out-of-vocabulary entity into <ENT> ... </ENT> char sequence."""
         self.ensure_entity_tokens()
         lower_word = self._turkish_lower(word)
         if preserve_case:
-            char_ids = [self.vocab.stoi[ch] for ch in lower_word if ch in self.vocab.stoi]
+            char_ids = []
+            for ch in lower_word:
+                if ch in self.vocab.stoi:
+                    char_ids.append(self.vocab.stoi[ch])
+                else:
+                    mapped = self._CIRCUMFLEX_MAP.get(ch)
+                    if mapped is not None and mapped in self.vocab.stoi:
+                        char_ids.append(self.vocab.stoi[mapped])
             if not char_ids:
                 return [self.vocab.encode("<UNK>")]
             token_ids = [self.vocab.encode("<ENT>")]
@@ -302,7 +311,7 @@ class KristalTokenizer:
                 elif stem in self.vocab.stoi:
                     token_ids.append(self.vocab.encode(stem))
                 elif stem and stem[0].isupper():
-                    token_ids.extend(self._encode_entity_chars(stem))
+                    token_ids.extend(self._encode_entity_chars(stem, preserve_case=self.zero_oov_lower))
                 else:
                     res_stem = self.compiler.compile(stem)
                     if res_stem.get("token_vector"):
@@ -367,7 +376,7 @@ class KristalTokenizer:
             else:
                 if clean_word[0].isupper():
                     if self.literal_entity_mode:
-                        token_ids.extend(self._encode_entity_chars(clean_word))
+                        token_ids.extend(self._encode_entity_chars(clean_word, preserve_case=self.zero_oov_lower))
                     else:
                         token_ids.append(self.vocab.encode("<PROPER_NOUN>"))
                 elif self.literal_entity_mode and self.zero_oov_lower:

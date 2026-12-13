@@ -166,6 +166,10 @@ def test_zero_oov_lower_tokenizer_and_decompiler_roundtrip(tr_pipeline):
     # Kısaltma/büyük-harf davranışı legacy ile özdeş kalır
     assert tok_v2.encode("TBMM'de karar alındı.") == tok_legacy.encode("TBMM'de karar alındı.")
 
+    # Şapkalı â/î/û ve büyük-harf preserve_case: UNK == 0
+    kismi_ids = tok_v2.encode("Kısmî çalışma süresidir.")
+    assert unk_id not in kismi_ids, f"Kısmî UNK üretti: {[vocab.decode(i) for i in kismi_ids]}"
+
 
 def test_corpus_and_train_smoke_end_to_end(tmp_path: Path):
     txt_file = tmp_path / "sample.txt"

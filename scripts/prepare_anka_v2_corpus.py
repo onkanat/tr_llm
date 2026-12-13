@@ -14,6 +14,7 @@ import hashlib
 import json
 import multiprocessing as mp
 import os
+import re
 import sys
 import time
 import unicodedata
@@ -32,6 +33,16 @@ from src.llm.frozen_guard import check_frozen_save_path
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
 
 _WORKER_CTX: Dict[str, Any] = {}
+_URL_RE = re.compile(r"https?://\S+|www\.\S+")
+_LONG_TOK_RE = re.compile(r"\S{41,}")
+_EMPTY_COMPILE_PACK: Dict[str, Any] = {
+    "input": "",
+    "language": "tr",
+    "analyses": [],
+    "best_surface": "",
+    "token_vector": [],
+    "needs_disambiguation": False,
+}
 
 
 def sha256_file(path: str) -> str:
@@ -133,6 +144,22 @@ def _init_worker(
     vocab = Vocabulary()
     vocab.load(vocab_path, freeze=True)
     compiler = CrystalCompiler(lex, graph, vocab=vocab)
+    orig_compile = compiler.compile
+    compile_cache: Dict[str, Dict[str, Any]] = {}
+
+    def _cached_compile(word: str) -> Dict[str, Any]:
+        if len(word) > 36:
+            return _EMPTY_COMPILE_PACK
+        cached = compile_cache.get(word)
+        if cached is not None:
+            return cached
+        res = orig_compile(word)
+        if len(compile_cache) >= 250_000:
+            compile_cache.clear()
+        compile_cache[word] = res
+        return res
+
+    compiler.compile = _cached_compile  # type: ignore[method-assign]
     tokenizer = KristalTokenizer(
         compiler,
         vocab,
@@ -187,10 +214,15 @@ def _process_doc_batch(texts: Sequence[str]) -> Dict[str, Any]:
 
     for raw in texts:
         stats["docs_seen"] += 1
-        if not isinstance(raw, str) or not passes_quality_filter(raw, min_chars=min_chars):
+        if not isinstance(raw, str):
             continue
 
-        clean = unicodedata.normalize("NFC", raw).strip()
+        clean = _URL_RE.sub(" ", raw)
+        clean = _LONG_TOK_RE.sub(" ", clean)
+        clean = unicodedata.normalize("NFC", clean).strip()
+        if not passes_quality_filter(clean, min_chars=min_chars):
+            continue
+
         h = doc_digest_int(clean)
         ids = tok.encode(clean)
         if len(ids) < 8:
@@ -263,11 +295,8 @@ def _iter_parquet_batches(
             if text_col not in pf.schema_arrow.names:
                 print(f"[ATLA] '{text_col}' kolonu yok: {path}", flush=True)
                 continue
-            for rg_idx in range(pf.num_row_groups):
-                table = pf.read_row_group(rg_idx, columns=[text_col])
-                col_vals = table.column(0).to_pylist()
-                for i in range(0, len(col_vals), batch_size):
-                    yield path, col_vals[i : i + batch_size]
+            for rb in pf.iter_batches(batch_size=batch_size, columns=[text_col]):
+                yield path, rb.column(0).to_pylist()
         else:
             con = duckdb_mod.connect()
             try:
@@ -519,7 +548,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--copy-ratio", type=float, default=0.08)
     p.add_argument("--min-chars", type=int, default=120)
     p.add_argument("--val-mod", type=int, default=50)
-    p.add_argument("--batch-docs", type=int, default=1000)
+    p.add_argument("--batch-docs", type=int, default=400)
     p.add_argument("--workers", type=int, default=min(12, os.cpu_count() or 1))
     p.add_argument("--seed", type=int, default=20261213)
     p.add_argument("--zero-oov-lower", action=argparse.BooleanOptionalAction, default=True)
