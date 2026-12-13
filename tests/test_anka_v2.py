@@ -306,3 +306,52 @@ def test_corpus_and_train_smoke_end_to_end(tmp_path: Path):
     assert loaded_meta["step"] == 5
     lines = [json.loads(ln) for ln in hist_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert any("probe" in ln for ln in lines)
+
+
+def test_spam_filter_and_gts_and_copy_modes(tmp_path: Path, tr_pipeline):
+    vocab, _, _ = tr_pipeline
+
+    spam_txt = (
+        "En iyi Forex şirketlerinde kaldıraçlı işlem yaparak hemen yüksek kazanç elde edin, "
+        "deneme bonusu veren casino ve bahis siteleri listemizi hemen inceleyin."
+    )
+    clean_txt = (
+        "Türkiye Cumhuriyet Merkez Bankası para politikası kurulu toplantısında enflasyon "
+        "beklentileri ve finansal istikrar göstergeleri ayrıntılı olarak değerlendirilmiştir."
+    )
+    assert not prepare_anka_v2_corpus.passes_quality_filter(spam_txt, min_chars=50, spam_filter=True)
+    assert prepare_anka_v2_corpus.passes_quality_filter(clean_txt, min_chars=50, spam_filter=True)
+
+    # GTS okuyucu testi
+    gts_file = tmp_path / "gts.txt"
+    gts_rows = [f"madde_{i}\tTürkçede örnek açıklama cümlesi ve anlam tanımı numara {i}" for i in range(12)]
+    gts_file.write_text("\n".join(gts_rows), encoding="utf-8")
+    batches = list(prepare_anka_v2_corpus._iter_gts_batches(str(gts_file), batch_size=10, group_size=6))
+    assert len(batches) == 1
+    _, grp_texts = batches[0]
+    assert len(grp_texts) == 2
+    assert "madde_0:" in grp_texts[0]
+
+    # Kalıp C sayısal tekrar kopya penceresi (mode >= 80)
+    digit_ids = [vocab.encode(str(d)) for d in range(10)]
+    body = [vocab.encode("ev")] * 90
+    c_hash = 85 << 8
+    assert ((c_hash >> 8) % 100) >= 80
+    seq = prepare_anka_v2_corpus.build_copy_window_ids(
+        body,
+        doc_hash=c_hash,
+        block_size=512,
+        bos_id=vocab.encode("<BOS>"),
+        eos_id=vocab.encode("<EOS>"),
+        belge_start_id=vocab.encode("<BELGE>"),
+        belge_end_id=vocab.encode("</BELGE>"),
+        output_start_id=vocab.encode("<OUTPUT>"),
+        dot_id=vocab.encode("."),
+        digit_ids=digit_ids,
+    )
+    assert seq is not None
+    dot_id = vocab.encode(".")
+    assert dot_id in seq
+    dot_idx = seq.index(dot_id)
+    assert seq[1:dot_idx] == seq[dot_idx + 1 : -1]
+

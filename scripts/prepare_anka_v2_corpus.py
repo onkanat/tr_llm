@@ -45,6 +45,14 @@ _EMPTY_COMPILE_PACK: Dict[str, Any] = {
 }
 
 
+_SPAM_SUBSTRINGS = (
+    "forex", "casino", "deneme bonusu", "bahis siteleri", "canlı bahis",
+    "slot oyunları", "slot oyna", "escort", "viagra", "cialis",
+    "kripto sinyal", "kaldıraçlı işlem", "bonus veren siteler",
+    "freespin", "sweet bonanza", "yasal bahis", "kaçak bahis", "betting",
+)
+
+
 def sha256_file(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -58,12 +66,19 @@ def doc_digest_int(text: str) -> int:
     return int.from_bytes(digest, "little")
 
 
-def passes_quality_filter(text: str, min_chars: int = 120) -> bool:
+def passes_quality_filter(
+    text: str, min_chars: int = 120, spam_filter: bool = True
+) -> bool:
     if not text:
         return False
     s = unicodedata.normalize("NFC", text).strip()
     if len(s) < min_chars:
         return False
+
+    if spam_filter:
+        low = s.lower()
+        if any(bad in low for bad in _SPAM_SUBSTRINGS):
+            return False
 
     allowed = 0
     for ch in s:
@@ -88,13 +103,14 @@ def build_copy_window_ids(
     belge_end_id: int,
     output_start_id: int,
     dot_id: int,
+    digit_ids: Optional[Sequence[int]] = None,
 ) -> Optional[List[int]]:
     """Belge içi gövde tokenlerinden 512-jetona sığan kopya/endüksiyon penceresi üretir."""
     if len(body_ids) < 80:
         return None
 
-    # %50 Kalıp A (<BELGE> ... </BELGE> cue <OUTPUT> ans <EOS>), %50 Kalıp B ([A] . [A])
-    if (doc_hash >> 8) & 1 == 0:
+    mode = (doc_hash >> 8) % 100
+    if mode < 45:
         max_doc = min(len(body_ids), max(80, block_size - 120))
         doc_slice = body_ids[:max_doc]
         if len(doc_slice) < 60:
@@ -117,12 +133,29 @@ def build_copy_window_ids(
             + ans
             + [eos_id]
         )
-    else:
+    elif mode < 80:
         seg_len = min(60, len(body_ids) // 2, max(20, (block_size - 8) // 2))
         if seg_len < 20:
             return None
         seg = body_ids[:seg_len]
         seq = [bos_id] + seg + [dot_id] + seg + [eos_id]
+    else:
+        if digit_ids and len(digit_ids) == 10:
+            d_len = 6 + ((doc_hash >> 16) % 3)
+            h_tmp = doc_hash >> 20
+            digits = []
+            for _ in range(d_len):
+                digits.append(int(digit_ids[h_tmp % 10]))
+                h_tmp //= 10
+                if h_tmp == 0:
+                    h_tmp = doc_hash ^ 0x9E3779B97F4A7C15
+            seq = [bos_id] + digits + [dot_id] + digits + [eos_id]
+        else:
+            seg_len = min(60, len(body_ids) // 2, max(20, (block_size - 8) // 2))
+            if seg_len < 20:
+                return None
+            seg = body_ids[:seg_len]
+            seq = [bos_id] + seg + [dot_id] + seg + [eos_id]
 
     if len(seq) > block_size:
         return None
@@ -134,6 +167,7 @@ def _init_worker(
     vocab_path: str,
     zero_oov_lower: bool,
     min_chars: int,
+    spam_filter: bool,
     val_mod: int,
     block_size: int,
     copy_ratio: float,
@@ -173,6 +207,7 @@ def _init_worker(
             "vocab": vocab,
             "tokenizer": tokenizer,
             "min_chars": min_chars,
+            "spam_filter": spam_filter,
             "val_mod": val_mod,
             "block_size": block_size,
             "copy_ratio": copy_ratio,
@@ -183,6 +218,7 @@ def _init_worker(
             "belge_end_id": vocab.encode("</BELGE>"),
             "output_start_id": vocab.encode("<OUTPUT>"),
             "dot_id": vocab.encode("."),
+            "digit_ids": [vocab.encode(str(d)) for d in range(10)],
         }
     )
 
@@ -191,6 +227,7 @@ def _process_doc_batch(texts: Sequence[str]) -> Dict[str, Any]:
     ctx = _WORKER_CTX
     tok: KristalTokenizer = ctx["tokenizer"]
     min_chars: int = ctx["min_chars"]
+    spam_filter: bool = ctx["spam_filter"]
     val_mod: int = ctx["val_mod"]
     block_size: int = ctx["block_size"]
     copy_ratio: float = ctx["copy_ratio"]
@@ -220,7 +257,7 @@ def _process_doc_batch(texts: Sequence[str]) -> Dict[str, Any]:
         clean = _URL_RE.sub(" ", raw)
         clean = _LONG_TOK_RE.sub(" ", clean)
         clean = unicodedata.normalize("NFC", clean).strip()
-        if not passes_quality_filter(clean, min_chars=min_chars):
+        if not passes_quality_filter(clean, min_chars=min_chars, spam_filter=spam_filter):
             continue
 
         h = doc_digest_int(clean)
@@ -255,6 +292,7 @@ def _process_doc_batch(texts: Sequence[str]) -> Dict[str, Any]:
                 belge_end_id=ctx["belge_end_id"],
                 output_start_id=ctx["output_start_id"],
                 dot_id=ctx["dot_id"],
+                digit_ids=ctx["digit_ids"],
             )
             if cwin is not None:
                 stats["copy_windows"] += 1
@@ -272,6 +310,8 @@ def _iter_parquet_batches(
     files: List[str],
     text_col: str,
     batch_size: int,
+    max_docs_per_file: int = 0,
+    prepend_title: bool = False,
 ) -> Iterator[Tuple[str, List[str]]]:
     pq = None
     duckdb_mod = None
@@ -290,13 +330,37 @@ def _iter_parquet_batches(
             ) from exc
 
     for path in files:
+        read_docs = 0
         if pq is not None:
             pf = pq.ParquetFile(path)
-            if text_col not in pf.schema_arrow.names:
+            col_names = pf.schema_arrow.names
+            if text_col not in col_names:
                 print(f"[ATLA] '{text_col}' kolonu yok: {path}", flush=True)
                 continue
-            for rb in pf.iter_batches(batch_size=batch_size, columns=[text_col]):
-                yield path, rb.column(0).to_pylist()
+            use_title = prepend_title and ("title" in col_names)
+            cols = ["title", text_col] if use_title else [text_col]
+            for rb in pf.iter_batches(batch_size=batch_size, columns=cols):
+                if use_title:
+                    titles = rb.column(0).to_pylist()
+                    texts = rb.column(1).to_pylist()
+                    vals = [
+                        f"{t}\n{x}" if t else x
+                        for t, x in zip(titles, texts)
+                        if isinstance(x, str)
+                    ]
+                else:
+                    vals = rb.column(0).to_pylist()
+                if max_docs_per_file > 0:
+                    rem = max_docs_per_file - read_docs
+                    if rem <= 0:
+                        break
+                    if len(vals) > rem:
+                        vals = vals[:rem]
+                read_docs += len(vals)
+                if vals:
+                    yield path, vals
+                if max_docs_per_file > 0 and read_docs >= max_docs_per_file:
+                    break
         else:
             con = duckdb_mod.connect()
             try:
@@ -304,14 +368,59 @@ def _iter_parquet_batches(
                 if text_col not in cols:
                     print(f"[ATLA] '{text_col}' kolonu yok: {path}", flush=True)
                     continue
-                cur = con.execute(f"SELECT {text_col} FROM read_parquet('{path}')")
+                use_title = prepend_title and ("title" in cols)
+                sel = f"title, {text_col}" if use_title else text_col
+                cur = con.execute(f"SELECT {sel} FROM read_parquet('{path}')")
                 while True:
                     rows = cur.fetchmany(batch_size)
                     if not rows:
                         break
-                    yield path, [r[0] for r in rows]
+                    if use_title:
+                        vals = [f"{r[0]}\n{r[1]}" if r[0] else r[1] for r in rows if isinstance(r[1], str)]
+                    else:
+                        vals = [r[0] for r in rows]
+                    if max_docs_per_file > 0:
+                        rem = max_docs_per_file - read_docs
+                        if rem <= 0:
+                            break
+                        if len(vals) > rem:
+                            vals = vals[:rem]
+                    read_docs += len(vals)
+                    if vals:
+                        yield path, vals
+                    if max_docs_per_file > 0 and read_docs >= max_docs_per_file:
+                        break
             finally:
                 con.close()
+
+
+def _iter_gts_batches(
+    gts_path: str, batch_size: int, group_size: int = 6
+) -> Iterator[Tuple[str, List[str]]]:
+    buf: List[str] = []
+    grp: List[str] = []
+    with open(gts_path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            s = line.strip()
+            if not s:
+                continue
+            parts = s.split("\t", 1)
+            if len(parts) == 2:
+                madde, anlam = parts[0].strip(), parts[1].strip()
+                if madde and anlam:
+                    grp.append(f"{madde}: {anlam}.")
+            else:
+                grp.append(s)
+            if len(grp) >= group_size:
+                buf.append(" ".join(grp))
+                grp = []
+                if len(buf) >= batch_size:
+                    yield gts_path, buf
+                    buf = []
+    if grp:
+        buf.append(" ".join(grp))
+    if buf:
+        yield gts_path, buf
 
 
 def _iter_extra_text_batches(files: List[str], batch_size: int) -> Iterator[Tuple[str, List[str]]]:
@@ -366,9 +475,13 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
     check_frozen_save_path(val_path, allow_frozen_write=args.allow_frozen_write)
 
     parquet_files = sorted(glob.glob(args.parquet_glob, recursive=True)) if args.parquet_glob else []
+    wiki_files = sorted(glob.glob(args.wiki_parquet_glob, recursive=True)) if args.wiki_parquet_glob else []
     extra_files = sorted(glob.glob(args.extra_txt_glob, recursive=True)) if args.extra_txt_glob else []
-    if not parquet_files and not extra_files:
-        raise RuntimeError("Hiçbir girdi dosyası bulunamadı (--parquet-glob veya --extra-txt-glob).")
+    gts_path = args.gts_txt if (args.gts_txt and os.path.exists(args.gts_txt)) else ""
+    if not parquet_files and not wiki_files and not extra_files and not gts_path:
+        raise RuntimeError(
+            "Hiçbir girdi dosyası bulunamadı (--parquet-glob, --wiki-parquet-glob, --extra-txt-glob veya --gts-txt)."
+        )
 
     # Deterministik dosya sırası (seed ile karıştırılmış dosya listesi çeşitlilik sağlar)
     rng = np.random.default_rng(args.seed)
@@ -396,8 +509,18 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
     def _source_batches() -> Iterator[Tuple[str, List[str]]]:
         for item in _iter_extra_text_batches(extra_files, args.batch_docs):
             yield item
+        if gts_path:
+            for item in _iter_gts_batches(gts_path, args.batch_docs):
+                yield item
+        if wiki_files:
+            for item in _iter_parquet_batches(
+                wiki_files, args.text_col, args.batch_docs, max_docs_per_file=0, prepend_title=True
+            ):
+                yield item
         if parquet_files:
-            for item in _iter_parquet_batches(parquet_files, args.text_col, args.batch_docs):
+            for item in _iter_parquet_batches(
+                parquet_files, args.text_col, args.batch_docs, max_docs_per_file=args.max_docs_per_file, prepend_title=False
+            ):
                 yield item
 
     t0 = time.time()
@@ -425,7 +548,7 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
             totals["val_tokens"] += int(slice_va.size)
 
         now = time.time()
-        if now - last_log >= 10.0:
+        if now - last_log >= 20.0:
             elapsed = max(0.001, now - t0)
             tok_s = (totals["train_tokens"] + totals["val_tokens"]) / elapsed
             unk_pct = 100.0 * totals["unk_tokens"] / max(1, totals["train_tokens"] + totals["val_tokens"])
@@ -446,6 +569,7 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
                 args.vocab,
                 args.zero_oov_lower,
                 args.min_chars,
+                args.spam_filter,
                 args.val_mod,
                 args.block_size,
                 args.copy_ratio,
@@ -468,6 +592,7 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
                     args.vocab,
                     args.zero_oov_lower,
                     args.min_chars,
+                    args.spam_filter,
                     args.val_mod,
                     args.block_size,
                     args.copy_ratio,
@@ -517,7 +642,9 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
         "elapsed_sec": round(elapsed, 2),
         "tokens_per_sec": round(all_tokens / elapsed, 1),
         "totals": totals,
-        "sources_sample": used_sources[:50],
+        "spam_filter": bool(args.spam_filter),
+        "max_docs_per_file": args.max_docs_per_file,
+        "sources_sample": used_sources[:100],
         "sources_count": len(used_sources),
     }
     tmp_meta = meta_path + f".tmp.{os.getpid()}"
@@ -537,8 +664,11 @@ def build_corpus(args: argparse.Namespace) -> Dict[str, Any]:
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Anka v2 streaming corpus derleyici")
     p.add_argument("--parquet-glob", default="")
+    p.add_argument("--wiki-parquet-glob", default="")
+    p.add_argument("--gts-txt", default="")
     p.add_argument("--extra-txt-glob", default="")
     p.add_argument("--text-col", default="text")
+    p.add_argument("--max-docs-per-file", type=int, default=0)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json")
     p.add_argument("--roots", default="data/lexicon/roots.tsv")
@@ -547,6 +677,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--block-size", type=int, default=512)
     p.add_argument("--copy-ratio", type=float, default=0.08)
     p.add_argument("--min-chars", type=int, default=120)
+    p.add_argument("--spam-filter", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--val-mod", type=int, default=50)
     p.add_argument("--batch-docs", type=int, default=400)
     p.add_argument("--workers", type=int, default=min(12, os.cpu_count() or 1))
