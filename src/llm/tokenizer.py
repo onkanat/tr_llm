@@ -111,12 +111,14 @@ class KristalTokenizer:
         compiler: CrystalCompiler,
         vocab: Vocabulary,
         verbose: bool = False,
-        literal_entity_mode: bool = False
+        literal_entity_mode: bool = False,
+        zero_oov_lower: bool = False,
     ):
         self.compiler = compiler
         self.vocab = vocab
         self.verbose = verbose
         self.literal_entity_mode = literal_entity_mode
+        self.zero_oov_lower = zero_oov_lower
         for token in self.CONTROL_TOKENS:
             self.vocab.add_token(token)
         if self.literal_entity_mode:
@@ -188,17 +190,31 @@ class KristalTokenizer:
         """Türkçeye uygun küçültme: İ→i, I→ı, diğerleri Python .lower()."""
         return unicodedata.normalize("NFC", text.translate(self._TR_LOWER).lower())
 
-    def _encode_entity_chars(self, word: str) -> List[int]:
+    def _encode_entity_chars(self, word: str, preserve_case: bool = False) -> List[int]:
         """Encodes an out-of-vocabulary entity into <ENT> ... </ENT> char sequence."""
         self.ensure_entity_tokens()
+        lower_word = self._turkish_lower(word)
+        if preserve_case:
+            char_ids = [self.vocab.stoi[ch] for ch in lower_word if ch in self.vocab.stoi]
+            if not char_ids:
+                return [self.vocab.encode("<UNK>")]
+            token_ids = [self.vocab.encode("<ENT>")]
+            if word.isupper() and len(word) > 1:
+                token_ids.append(self.vocab.encode("<ALL_CAPS>"))
+            elif word and word[0].isupper():
+                token_ids.append(self.vocab.encode("<CAP>"))
+            token_ids.extend(char_ids)
+            token_ids.append(self.vocab.encode("</ENT>"))
+            return token_ids
+
         token_ids = [self.vocab.encode("<ENT>")]
         if word.isupper() and len(word) > 1:
             token_ids.append(self.vocab.encode("<ALL_CAPS>"))
-            for ch in self._turkish_lower(word):
+            for ch in lower_word:
                 token_ids.append(self.vocab.encode(ch))
         else:
             token_ids.append(self.vocab.encode("<CAP>"))
-            for ch in self._turkish_lower(word):
+            for ch in lower_word:
                 token_ids.append(self.vocab.encode(ch))
         token_ids.append(self.vocab.encode("</ENT>"))
         return token_ids
@@ -290,8 +306,18 @@ class KristalTokenizer:
                 else:
                     res_stem = self.compiler.compile(stem)
                     if res_stem.get("token_vector"):
-                        for mid in res_stem["token_vector"]:
-                            token_ids.append(self.vocab.encode(mid))
+                        vec = res_stem["token_vector"]
+                        if (
+                            self.zero_oov_lower
+                            and self.vocab.frozen
+                            and any(mid not in self.vocab.stoi for mid in vec)
+                        ):
+                            token_ids.extend(self._encode_entity_chars(stem, preserve_case=True))
+                        else:
+                            for mid in vec:
+                                token_ids.append(self.vocab.encode(mid))
+                    elif self.zero_oov_lower:
+                        token_ids.extend(self._encode_entity_chars(stem, preserve_case=True))
                     else:
                         token_ids.append(self.vocab.encode("<UNK>"))
 
@@ -316,25 +342,36 @@ class KristalTokenizer:
             result = self.compiler.compile(compile_word)
 
             if result.get("token_vector"):
-                for morpheme_id in result["token_vector"]:
-                    if morpheme_id in self.vocab.stoi:
-                        token_ids.append(self.vocab.encode(morpheme_id))
-                    elif not self.vocab.frozen:
-                        self.vocab.add_token(morpheme_id)
-                        token_ids.append(self.vocab.encode(morpheme_id))
-                    else:
-                        if self.literal_entity_mode and (morpheme_id[0].isupper() or clean_word[0].isupper()):
-                            token_ids.extend(self._encode_entity_chars(clean_word))
-                        elif morpheme_id[0].isupper() or clean_word[0].isupper():
-                            token_ids.append(self.vocab.encode("<PROPER_NOUN>"))
+                vec = result["token_vector"]
+                if (
+                    self.literal_entity_mode
+                    and self.zero_oov_lower
+                    and self.vocab.frozen
+                    and any(mid not in self.vocab.stoi for mid in vec)
+                ):
+                    token_ids.extend(self._encode_entity_chars(clean_word, preserve_case=True))
+                else:
+                    for morpheme_id in vec:
+                        if morpheme_id in self.vocab.stoi:
+                            token_ids.append(self.vocab.encode(morpheme_id))
+                        elif not self.vocab.frozen:
+                            self.vocab.add_token(morpheme_id)
+                            token_ids.append(self.vocab.encode(morpheme_id))
                         else:
-                            token_ids.append(self.vocab.encode("<UNK>"))
+                            if self.literal_entity_mode and (morpheme_id[0].isupper() or clean_word[0].isupper()):
+                                token_ids.extend(self._encode_entity_chars(clean_word))
+                            elif morpheme_id[0].isupper() or clean_word[0].isupper():
+                                token_ids.append(self.vocab.encode("<PROPER_NOUN>"))
+                            else:
+                                token_ids.append(self.vocab.encode("<UNK>"))
             else:
                 if clean_word[0].isupper():
                     if self.literal_entity_mode:
                         token_ids.extend(self._encode_entity_chars(clean_word))
                     else:
                         token_ids.append(self.vocab.encode("<PROPER_NOUN>"))
+                elif self.literal_entity_mode and self.zero_oov_lower:
+                    token_ids.extend(self._encode_entity_chars(clean_word, preserve_case=True))
                 else:
                     if self.verbose:
                         print(f"Warning OOV: {clean_word!r}")
