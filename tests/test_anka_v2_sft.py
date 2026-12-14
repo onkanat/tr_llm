@@ -536,5 +536,15 @@ def test_numeric_fidelity_rag_and_jsonl_cards(tmp_path: Path) -> None:
     assert all("<BELGE>" in inp and "—" in inp for _, inp, _, _ in dom_recs)
 
 
+def test_extract_statutory_ref_parser() -> None:
+    from src.llm.anka_v2_engine import extract_statutory_ref
+
+    assert extract_statutory_ref("4857 sayılı İş Kanunu Madde 17'ye göre ihbar süresi nedir?") == ("4857", "17")
+    assert extract_statutory_ref("6698 KVKK m.13 başvuru süresi?") == ("6698", "13")
+    assert extract_statutory_ref("4857'de haftalık çalışma süresi?") == ("4857", None)
+    assert extract_statutory_ref("Türkiye'nin başkenti neresidir?") == (None, None)
+
+
+
 
 

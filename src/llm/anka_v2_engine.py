@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -41,6 +42,28 @@ DEFAULT_RAG_COLLECTIONS: Tuple[str, ...] = (
     "anka_bellek",
     "simulasyon_bellek",
 )
+
+_KNOWN_LAW_NOS = {
+    "657", "2577", "2872", "3194", "4708", "4721", "4857", "5237",
+    "5271", "5378", "5510", "6098", "6100", "6331", "6446", "6502", "6698",
+}
+_LAW_NO_RE = re.compile(r"\b(\d{3,4})\b")
+_MADDE_NO_RE = re.compile(r"(?:madde|md\.?|m\.)\s*(\d+)\b", re.IGNORECASE)
+
+
+def extract_statutory_ref(query: str) -> Tuple[Optional[str], Optional[str]]:
+    """Sorgudan açık kanun numarası (örn. '4857') ve madde numarası (örn. '17') çıkarır."""
+    law_no: Optional[str] = None
+    for m in _LAW_NO_RE.finditer(query or ""):
+        cand = m.group(1).lstrip("0") or m.group(1)
+        if cand in _KNOWN_LAW_NOS:
+            law_no = cand
+            break
+    madde_no: Optional[str] = None
+    mm = _MADDE_NO_RE.search(query or "")
+    if mm:
+        madde_no = mm.group(1).lstrip("0") or mm.group(1)
+    return law_no, madde_no
 
 
 def _fourgrams(seq: Sequence[int]) -> set[Tuple[int, ...]]:
@@ -205,19 +228,70 @@ class AnkaV2Engine:
             if collections
             else list(self._memories.keys())
         )
+        req_law_no, req_madde_no = extract_statutory_ref(query)
+        fetch_k = max(top_k, 10) if (req_law_no or req_madde_no) else top_k
+
         hits: List[Dict[str, Any]] = []
+        seen_texts: set[str] = set()
         for col in target_cols:
             vm = self._memories[col]
+            # Açık kanun + madde numarası varsa Qdrant metadata eşleşmesini doğrudan çek (deterministik sadakat)
+            if col == "kanun_madde_sem" and req_law_no and req_madde_no:
+                try:
+                    from qdrant_client.http import models as qmodels
+
+                    pts, _ = vm.client.scroll(
+                        collection_name=col,
+                        scroll_filter=qmodels.Filter(
+                            must=[
+                                qmodels.FieldCondition(
+                                    key="law_no",
+                                    match=qmodels.MatchValue(value=req_law_no),
+                                ),
+                                qmodels.FieldCondition(
+                                    key="madde",
+                                    match=qmodels.MatchValue(value=f"Madde {req_madde_no}"),
+                                ),
+                            ]
+                        ),
+                        limit=2,
+                        with_payload=True,
+                        with_vectors=False,
+                    )
+                    for pt in pts:
+                        payload = dict(pt.payload or {})
+                        txt = str(payload.get("text", "")).strip()
+                        if txt and txt not in seen_texts:
+                            seen_texts.add(txt)
+                            hits.append(
+                                {
+                                    "score": 1.0,
+                                    "text": txt,
+                                    "metadata": payload,
+                                    "collection": col,
+                                }
+                            )
+                except Exception:
+                    pass
             try:
                 res = vm.hybrid_recall(
                     dense_query=dense_q,
                     sparse_query=sparse_q,
-                    top_k=top_k,
+                    top_k=fetch_k,
                     query_tags=tags,
                 )
                 for item in res:
                     entry = dict(item)
+                    txt = str(entry.get("text", "")).strip()
+                    if txt in seen_texts:
+                        continue
+                    seen_texts.add(txt)
                     entry["collection"] = col
+                    meta = entry.get("metadata") or {}
+                    if req_law_no and str(meta.get("law_no", "")) == req_law_no:
+                        entry["score"] = round(float(entry.get("score", 0.0)) + 0.18, 4)
+                    if req_madde_no and str(meta.get("madde", "")).lower() == f"madde {req_madde_no}":
+                        entry["score"] = round(float(entry.get("score", 0.0)) + 0.25, 4)
                     hits.append(entry)
             except Exception:
                 continue
