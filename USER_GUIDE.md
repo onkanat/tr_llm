@@ -4,9 +4,9 @@ Bu kılavuz, **Kristal–Vektörel Mimarisi** tabanlı Türkçe dil modelini kur
 
 ---
 
-## 🚀 Anka v2.1 — Güncel Üretim Hattı, Gateway v2.1 ve API Kılavuzu (14 Ara 2026)
+## 🚀 Anka v2.2 — Kristal Geri-Yakınsama Üretim Hattı, Gateway v2.2 ve API Kılavuzu (14 Ara 2026)
 
-> **Doğrulanmış canlı kurulum (14 Ara 2026):** Anka v2.1 üretim hattı `.107` (WSL2 Ubuntu 24.04) üzerinde `anka-v2-gateway.service` olarak port **`8088`**'de (GPU 0 RTX 3050, `433,1 MB` VRAM; `strata-qwen4-2080ti.service` GPU 1 ve Docker `vectorfall` ile çakışmasız) ve Qdrant `http://192.168.1.22:6333` ile çalışmaktadır.
+> **Doğrulanmış canlı kurulum (14 Ara 2026):** Anka v2.2 üretim hattı `.107` (WSL2 Ubuntu 24.04) üzerinde `anka-v2-gateway.service` olarak port **`8088`**'de (GPU 0 RTX 3050, **`440,0 MB` VRAM**, harici 278M BPE E5 kaldırıldı; `strata-qwen4-2080ti.service` GPU 1 ve Docker `vectorfall` ile çakışmasız) ve Qdrant `http://192.168.1.22:6333` ile çalışmaktadır.
 
 ### Aktif Dosyalar ve Qdrant Envanteri
 
@@ -14,81 +14,86 @@ Bu kılavuz, **Kristal–Vektörel Mimarisi** tabanlı Türkçe dil modelini kur
 | :--- | :--- | :--- |
 | Taban SFT v2 Checkpoint | `data/anka_v2/anka_v2_sft_v2_best.pt` (sha `ec3e7c55…`) | 110.385.408 param, `val_sft_ce=1.4509`, `val_lm_ppl=7.0273` |
 | Uzman LoRA Adaptörleri | `data/anka_v2/anka_v2_lora_{legal,marangoz,bahcivan}_best.pt` | `r=16, alpha=32`, her biri **9,7 MB**, tümü 3/3 kapı GEÇTİ |
-| Kanonik Sözlük & Kökler | `data/rebuild/vocab_anka_r1_33114.json` + `data/lexicon/roots.tsv` | `33.114` token, `zero_oov_lower=True` (canlı `%0.00 UNK`) |
-| Semantik+Morfem Qdrant | `kanun_madde_sem` (4.373) · `marangoz_sem` (4.349) · `bahcivan_sem` (2.202) · `genel_sem` (3.500) | `intfloat/multilingual-e5-base` (768-d) + morfem IDF RRF (**14.424** kart) |
+| Nöral `TriModalRouter` | `data/anka_v2/anka_v2_trimodal_router.pt` | **2,3 MB**, `val_acc=0.9930`, sıfır-morf `<0.65` → `base` |
+| Yerel Morfolojik Bi-Encoder | `data/anka_v2/anka_v2_biencoder_lora_best.pt` | **12 MB** (`morph_gate=0.745`), A/B: `R@3=1.0000`, `1.0449×` E5 |
+| Kanonik Sözlük & Morfotaktik FSM | `data/rebuild/vocab_anka_r1_33114.json` + `src/llm/fsm_decoder.py` | `33.114` token, 64/65 ek FSM, canlı `%0.00 UNK` |
+| Paralel `*_kristal` Qdrant | `kanun_madde_kristal` (4.373) · `marangoz_kristal` (4.349) · `bahcivan_kristal` (2.202) · `genel_kristal` (460) | 768-b `AnkaV2BiEncoder` + morfem sparse RRF (**11.384** kart; v1 ve `*_sem` dokunulmadı) |
 
-### 1. Gateway v2.1 Başlatma ve HTTP API Kullanımı
+### 1. Gateway v2.2 Başlatma ve HTTP API Kullanımı
 
 ```bash
-# Sunucuyu başlat (varsayılan: sft_v2 + 3 LoRA + 4 _sem koleksiyonu)
+# Sunucuyu Anka v2.2 Kristal modunda başlat (harici BPE E5 olmadan)
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
-HF_HOME=/mnt/g/cache/huggingface \
 .venv/bin/python scripts/serve_anka_v2_gateway.py \
   --host 0.0.0.0 --port 8088 \
   --checkpoint data/anka_v2/anka_v2_sft_v2_best.pt \
   --device cuda \
   --qdrant-url http://192.168.1.22:6333 \
-  --rag-collections kanun_madde_sem,marangoz_sem,bahcivan_sem,genel_sem \
-  --semantic-model intfloat/multilingual-e5-base \
-  --semantic-device cpu
+  --rag-collections kanun_madde_kristal,marangoz_kristal,bahcivan_kristal,genel_kristal \
+  --embedder-type anka_biencoder \
+  --biencoder-ckpt data/anka_v2/anka_v2_biencoder_lora_best.pt \
+  --router-ckpt data/anka_v2/anka_v2_trimodal_router.pt \
+  --record-epistemic
 
-# Sağlık kontrolü (Mac / LAN üzerinden)
+# Sağlık ve epistemik merak durumu
 curl -fsS http://192.168.1.107:8088/health
+curl -fsS http://192.168.1.107:8088/api/epistemic/status
 
-# Otomatik uzman yönlendirmeli + alan RAG + tekrar korumalı sorgu
+# TriModalRouter + *_kristal RAG + FSM + Epistemik denetimli sorgu
 curl -fsS -X POST http://192.168.1.107:8088/api/ask \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "4857 sayılı İş Kanunu Madde 17 ihbar süreleri nedir?",
+    "query": "TCK 157 dolandırıcılık suçu nedir?",
     "adapter": "auto",
     "max_new_tokens": 120,
     "temperature": 0.0
   }'
 ```
 
-Örnek doğrulanan yanıt alanları (`data/eval/anka_v2_round2_live_verify.json`):
+Örnek doğrulanan yanıt alanları (`data/eval/anka_v2_2_convergence_live_probe.json`):
 ```json
 {
   "adapter": "legal",
   "rag_used": true,
-  "rag_collection": "kanun_madde_sem",
+  "rag_collection": "kanun_madde_kristal",
   "rag_score": 1.0,
-  "grounding_4gram_overlap": 0.8272,
+  "embedder_backend": "anka_biencoder",
+  "fsm_enabled": true,
   "unk_ratio": 0.0,
-  "tokens_per_sec": 19.9,
-  "response_text": "İş Kanunu madde 17 uyarınca: ..."
+  "epistemic": {
+    "entropy_pre": 0.1886,
+    "entropy_post": 0.0277,
+    "delta_h": -0.1609,
+    "epistemic_failure": false
+  },
+  "response_text": "5237 sayılı Türk ceza Kanunu madde 157 uyarınca: madde 157- ( 1) hileli davranışlarla bir kimseyi aldatıp..."
 }
 ```
 
-### 2. Semantik Qdrant İndeksleme, SFT v2 ve LoRA Yenileme Komutları
+### 2. Anka v2.2 Geri-Yakınsama GPU Boru Hattı, SFT v2 ve LoRA Komutları
 
 ```bash
-# Hukuk maddelerini indeksle (kanun_madde_sem)
-HF_HOME=/mnt/g/cache/huggingface .venv/bin/python scripts/index_semantic_qdrant.py \
-  --mode legal --collection kanun_madde_sem --device cuda --recreate
+# Tam Anka v2.2 GPU yakınsama boru hattı (GPU 1 RTX 2080 Ti; çıkışta strata otomatik geri başlar):
+#   1. TriModalRouter eğitimi -> data/anka_v2/anka_v2_trimodal_router.pt
+#   2. AnkaV2BiEncoder (1000 InfoNCE, FP16 AMP + grad checkpoint) -> data/anka_v2/anka_v2_biencoder_lora_best.pt
+#   3. Sızıntısız E5-base A/B kıyaslaması -> data/eval/anka_v2_biencoder_ab.json
+#   4. Paralel *_kristal Qdrant indeksleme
+bash scripts/run_anka_v2_convergence_pipeline.sh
 
-# Alan JSONL kartlarını indeksle (marangoz_sem / bahcivan_sem / genel_sem)
-HF_HOME=/mnt/g/cache/huggingface .venv/bin/python scripts/index_semantic_qdrant.py \
-  --mode jsonl --collection genel_sem \
-  --jsonl data/pedagogy/tr_genel_bilgi_v1.jsonl \
-  --jsonl data/pedagogy/high_school_foundation_dataset.jsonl \
-  --jsonl data/pedagogy/pure_base_sft_v4.jsonl --max-cards 3500 --device cuda --recreate
-
-# Tur 2 SFT v2 cilalama + eval (GPU 1, çıkışta strata otomatik geri başlar)
-bash scripts/run_anka_v2_round2_sft_v2.sh
-
-# 3 uzman LoRA adaptörünü yenile (GPU 0, strata kesintisiz çalışır)
-FORCE_PREP=1 BASE_SFT=data/anka_v2/anka_v2_sft_v2_best.pt bash scripts/run_anka_v2_phase4b_lora.sh
-
-# Tekil model/LoRA değerlendirme ve hüküm raporu
-.venv/bin/python scripts/eval_anka_v2.py \
+# Tekil Bi-Encoder vs E5-base A/B kıyaslama
+.venv/bin/python scripts/eval_anka_v2_retriever.py \
   --checkpoint data/anka_v2/anka_v2_sft_v2_best.pt \
-  --val-bin data/anka_v2/full_1b/val.bin \
-  --label anka_v2_sft_v2 --device cuda --max-new-tokens 80 \
-  --out-json data/eval/anka_v2_sft_v2_eval.json --out-md data/eval/anka_v2_sft_v2_hukum.md
+  --biencoder data/anka_v2/anka_v2_biencoder_lora_best.pt \
+  --pair-jsonl data/anka_v2/biencoder_val_pairs.jsonl \
+  --compare-e5 --out-json data/eval/anka_v2_biencoder_ab.json --device cuda
+
+# Tur 2 SFT v2 cilalama + 3 LoRA yenileme (referans)
+bash scripts/run_anka_v2_round2_sft_v2.sh
+FORCE_PREP=1 BASE_SFT=data/anka_v2/anka_v2_sft_v2_best.pt bash scripts/run_anka_v2_phase4b_lora.sh
 ```
 
-### 3. Bilinen Operasyonel Notlar (Anka v2.1)
+### 3. Bilinen Operasyonel Notlar (Anka v2.2)
+- **Geri Dönüş Yedeği:** v2.1 systemd birimi sunucuda `/root/Git/tr_llm/data/anka_v2/anka-v2-gateway.service.v2.1.bak` konumunda saklanır; `*_sem` koleksiyonları aynen korunmuştur.
 - **Windows WSL2 `portproxy`:** `anka-v2-gateway.service` yeniden başlatıldığında WSL2'nin `127.0.0.1` rölesi bayatlayabilir (`curl: (52) Empty reply`). Windows `portproxy` hedefini WSL2 `eth0` IP'sine (`hostname -I`) yönlendirin: `netsh interface portproxy set v4tov4 listenport=8088 listenaddress=0.0.0.0 connectport=8088 connectaddress=<WSL_IP>`.
 - **GPU Sırası:** `.107` üzerinde her zaman `CUDA_DEVICE_ORDER=PCI_BUS_ID` kullanın (`0` = RTX 3050 6 GB `bf16`, `1` = RTX 2080 Ti 11 GB `fp16` — `strata` GPU 1'dedir).
 - **Donmuş Yollar:** `data/anka_v2/*.pt` ve `*.bin` yazımları için `--allow-frozen-write` açıkça verilmelidir; v1 checkpoint ve v1 Qdrant koleksiyonları (`kanun_madde`, `gts_bellek`, `anka_bellek`, `simulasyon_bellek`) salt-okunurdur.

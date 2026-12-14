@@ -4,6 +4,22 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanır ve bu proje [Semantic Versioning (SemVer)](https://semver.org/spec/v2.0.0.html) ilkelerini benimser.
 
+## [2.2.0] - 2026-12-14
+
+### Eklendi (Added)
+- **Anka v2.2 — Kristal–Vektörel Geri-Yakınsama (4 Çekirdek Eksen + Canlı Gateway v2.2 `.107:8088`):**
+  - **Faz 0–1 — Morfotaktik FSM Kılavuzlu Üretim (`src/llm/fsm_decoder.py`, `src/llm/anka_v2.py`):** `MorphotacticsGraph` durum makinesinden 33.114 token'lık `vocab_anka_r1_33114.json` üzerine deterministik geçiş indeksi (`MorphotacticsFSMIndex`, 64/65 ek + 32.072 kök) ve `AnkaV2Model.generate()` içine opt-in `logit_processor` + adım-başı Shannon entropi telemetrisi (`return_telemetry`) ile `encode_hidden()` eklendi.
+  - **Faz 2 — Epistemik Merak & Sürekli LoRA Öğrenme Döngüsü (`src/llm/anka_v2_epistemic.py`, `src/gateway/anka_v2_retrain.py`):** `CuriosityEngine` (doğru `unk_token_id=0` çıpasıyla) canlı üretim akışına bağlandı (`AnkaV2EpistemicMonitor`), yüksek entropili / kanıt-uyumsuz vakalar 14-alanlı `data/future_train_vector.jsonl` sözleşmesine yazılır ve `AnkaV2RetrainPipeline` biriken örneklerle donmuş tabanı bozmadan mikro-LoRA tazelemesi yapar.
+  - **Faz 3 — Morfolojik Kök + Nöral `TriModalRouter` (`src/gateway/anka_v2_router.py`, `scripts/train_anka_v2_router.py`):** Ham alt-dize tuzaklarını (`gülümseyerek`, `Budapeşte`) `CrystalCompiler` lemma çözümlemesiyle eleyen katman + fail-closed `AnkaV2TriModalRouter` + morfolojik kanıtı sıfır düşük-güvenli tahminler için `zero_morph_confidence_threshold=0.65` güvenli `base` kapısı eklendi. RTX 2080 Ti üzerinde eğitilen 2,3 MB `data/anka_v2/anka_v2_trimodal_router.pt` doğrulama doğruluğu: **`val_acc=0.9930`** (2.855 dengeli örnek).
+  - **Faz 4 — Yerel 768-b Morfolojik Bi-Encoder (`src/rag/anka_v2_biencoder.py`, `scripts/train_anka_v2_biencoder.py`, `scripts/eval_anka_v2_retriever.py`, `scripts/index_anka_biencoder_qdrant.py`, `scripts/run_anka_v2_convergence_pipeline.sh`):** 278M harici BPE `intfloat/multilingual-e5-base` bağımlılığı kaldırılarak donmuş 110M gövde üzerinde paylaşımlı `"__retriever__"` LoRA + `MorphemeWeightedPoolingHead` (~12 MB `data/anka_v2/anka_v2_biencoder_lora_best.pt`, öğrenilen `morph_gate=0.745`) geliştirildi. Pasaj-bazlı sızıntısız 256-çift A/B kıyaslamasında (`data/eval/anka_v2_biencoder_ab.json`) **Anka Bi-Encoder `R@1=0.9883, R@3=1.0000, MRR@10=0.9941` (`9.634 s`)** vs. E5-base `R@1=0.8594, R@3=0.9570, MRR@10=0.9078` (`17.961 s`) — kapı oranı **`1.0449×` (`gate_passed=true`)**.
+  - **Paralel `*_kristal` Qdrant Koleksiyonları (`192.168.1.22:6333`):** Donmuş v1 ve `*_sem` koleksiyonlarına dokunulmadan `kanun_madde_kristal` (**4.373**), `marangoz_kristal` (**4.349**), `bahcivan_kristal` (**2.202**) ve `genel_kristal` (**460**) 768-b yerel Bi-Encoder + morfolojik sparse RRF ile indekslendi.
+  - **Kısa Kanun Atfı Çıkarımı (`src/llm/anka_v2_engine.py`):** `extract_statutory_ref()` fonksiyonuna `TCK`, `CMK`, `TBK`, `TMK`, `HMK`, `KVKK`, `DMK`, `İYUK`, `TKHK`, `SGK`, `İSG` kısaltma eşleştirmesi eklendi (`TCK 157 → ("5237", "157")`).
+  - **Gateway v2.2 & Canlı Doğrulama (`src/gateway/anka_v2_server.py`, `scripts/serve_anka_v2_gateway.py`):** `/api/epistemic/status` ucu, `/health` telemetri alanları (`fsm_enabled`, `epistemic_enabled`, `router_mode`, `embedder_backend`) ve `--embedder-type`, `--biencoder-ckpt`, `--router-ckpt`, `--no-fsm`, `--epistemic-tau`, `--record-epistemic`, `--future-train-path` CLI bayrakları eklendi. `.107:8088` canlı servis `440,0 MB` VRAM ile (GPU 0 toplamı `1779 → 1723 MiB`, 8 sn açılış) devreye alındı; 8/8 GPU probu (`data/eval/anka_v2_2_convergence_live_probe.json`) + 4/4 canlı HTTP doğrulaması + **37/37** uzak pytest GEÇTİ.
+
+### Değiştirildi (Changed)
+- `src/llm/anka_v2_engine.py`: Paylaşımlı gövde `"__retriever__"` Bi-Encoder sıcak-değişimi, FSM kılavuzlu üretim, epistemik ön/son entropi denetimi ve `kanun_madde_kristal` kesin madde araması entegre edildi.
+- `src/gateway/anka_v2_server.py`: FastAPI sürümü `2.2.0` yapıldı; `/api/ask` gövdesine `use_fsm` ve `epistemic_rag` alanları eklendi.
+
 ## [2.1.0] - 2026-12-14
 
 ### Eklendi (Added)
