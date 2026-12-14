@@ -23,6 +23,7 @@ from scripts.train_anka_v2_sft import (
     train_sft,
 )
 from src.llm.anka_v2 import AnkaV2Config, AnkaV2Model
+from src.llm.anka_v2_engine import AnkaV2Engine
 from src.llm.anka_v2_lora import (
     LoRAConfig,
     LoRALinear,
@@ -359,4 +360,89 @@ def test_synthetic_rag_quote_and_abstention_generator() -> None:
     for ins, inp, out, _ in recs:
         assert "<BELGE>" in inp and "</BELGE>" in inp
         assert len(out) >= 10
+
+
+@pytest.mark.skipif(
+    not (VOCAB_PATH.exists() and ROOTS_PATH.exists()),
+    reason="Sözlük veya roots.tsv yok",
+)
+def test_anka_v2_engine_hotswap_lora_and_manual_rag(tmp_path: Path) -> None:
+    vocab = Vocabulary()
+    vocab.load(str(VOCAB_PATH), freeze=True)
+    cfg = AnkaV2Config(
+        vocab_size=len(vocab.stoi),
+        n_layer=1,
+        n_head=2,
+        n_embd=32,
+        d_ff=64,
+        block_size=128,
+        dropout=0.0,
+        tie_weights=True,
+    )
+    torch.manual_seed(11)
+    base_model = AnkaV2Model(cfg)
+    base_ckpt = tmp_path / "base_sft.pt"
+    base_model.save_checkpoint(str(base_ckpt))
+
+    # İki farklı LoRA adaptörü kaydet
+    lora_cfg = LoRAConfig(r=4, alpha=8.0, dropout=0.0)
+    m_a = AnkaV2Model(cfg)
+    m_a.load_state_dict(base_model.state_dict())
+    inject_lora(m_a, lora_cfg, freeze_base=True)
+    with torch.no_grad():
+        for mod in m_a.modules():
+            if isinstance(mod, LoRALinear):
+                mod.lora_b.fill_(0.05)
+    path_a = tmp_path / "lora_legal.pt"
+    save_lora_adapter(m_a, lora_cfg, str(path_a), extra_meta={"domain": "legal"})
+
+    m_b = AnkaV2Model(cfg)
+    m_b.load_state_dict(base_model.state_dict())
+    inject_lora(m_b, lora_cfg, freeze_base=True)
+    with torch.no_grad():
+        for mod in m_b.modules():
+            if isinstance(mod, LoRALinear):
+                mod.lora_b.fill_(-0.05)
+    path_b = tmp_path / "lora_marangoz.pt"
+    save_lora_adapter(m_b, lora_cfg, str(path_b), extra_meta={"domain": "marangoz"})
+
+    eng = AnkaV2Engine(
+        checkpoint_path=str(base_ckpt),
+        vocab_path=str(VOCAB_PATH),
+        roots_path=str(ROOTS_PATH),
+        device="cpu",
+        qdrant_url=None,
+    )
+    res_base_before = eng.ask(
+        "İhbar süresi nedir?",
+        doc_text="İş Kanunu Madde 17: İhbar süresi iki haftadır.",
+        max_new_tokens=6,
+        temperature=0.0,
+    )
+    assert res_base_before["adapter"] == "base"
+    assert res_base_before["rag_used"] is True
+    assert res_base_before["grounding_4gram_overlap"] is not None
+
+    eng.register_adapter("legal", str(path_a))
+    eng.register_adapter("marangoz", str(path_b))
+    assert eng.adapter_names == ["legal", "marangoz"]
+
+    res_legal = eng.ask("İhbar süresi nedir?", adapter="legal", max_new_tokens=6, temperature=0.0)
+    assert res_legal["adapter"] == "legal"
+
+    res_mar = eng.ask("Zımpara seçimi?", adapter="marangoz", max_new_tokens=6, temperature=0.0)
+    assert res_mar["adapter"] == "marangoz"
+
+    # Base'e geri dönünce deterministik olarak başlangıçla özdeş yanıt vermeli
+    res_base_after = eng.ask(
+        "İhbar süresi nedir?",
+        doc_text="İş Kanunu Madde 17: İhbar süresi iki haftadır.",
+        adapter="base",
+        max_new_tokens=6,
+        temperature=0.0,
+    )
+    assert res_base_after["adapter"] == "base"
+    assert res_base_after["response_text"] == res_base_before["response_text"]
+    eng.close()
+
 
