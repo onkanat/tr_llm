@@ -355,3 +355,39 @@ def test_spam_filter_and_gts_and_copy_modes(tmp_path: Path, tr_pipeline):
     dot_idx = seq.index(dot_id)
     assert seq[1:dot_idx] == seq[dot_idx + 1 : -1]
 
+
+def test_anka_v2_generate_repetition_penalty_and_no_repeat_ngram():
+    torch.manual_seed(123)
+    cfg = AnkaV2Config(
+        vocab_size=64, n_layer=1, n_head=2, n_embd=32, d_ff=64, block_size=64, dropout=0.0
+    )
+    model = AnkaV2Model(cfg)
+    model.eval()
+
+    prompt = torch.tensor([[2, 10, 11, 12, 13]], dtype=torch.long)
+
+    # Varsayılan parametreler (rep=1.0, ngram=0) bit-uyumlu ve deterministik olmalı
+    out_a = model.generate(prompt, max_new_tokens=20, temperature=0.0)
+    out_b = model.generate(
+        prompt,
+        max_new_tokens=20,
+        temperature=0.0,
+        repetition_penalty=1.0,
+        no_repeat_ngram_size=0,
+    )
+    assert torch.equal(out_a, out_b)
+
+    # no_repeat_ngram_size=3 üretilen kısımda hiçbir 3-gramı iki kez tekrar ettirmemeli
+    out_nr = model.generate(
+        prompt,
+        max_new_tokens=24,
+        temperature=0.0,
+        repetition_penalty=1.2,
+        no_repeat_ngram_size=3,
+    )
+    gen = out_nr[0, prompt.size(1) :].tolist()
+    assert len(gen) == 24
+    trigrams = [tuple(gen[i : i + 3]) for i in range(len(gen) - 2)]
+    assert len(trigrams) == len(set(trigrams))
+
+

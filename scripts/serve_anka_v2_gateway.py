@@ -33,7 +33,10 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--roots", default="data/lexicon/roots.tsv")
     p.add_argument("--device", default="auto")
     p.add_argument("--qdrant-url", default=os.environ.get("QDRANT_URL", "http://192.168.1.22:6333"))
-    p.add_argument("--rag-collections", default="kanun_madde_sem")
+    p.add_argument(
+        "--rag-collections",
+        default="kanun_madde_sem,marangoz_sem,bahcivan_sem,genel_sem",
+    )
     p.add_argument("--semantic-model", default="intfloat/multilingual-e5-base")
     p.add_argument("--semantic-device", default="cpu")
     p.add_argument(

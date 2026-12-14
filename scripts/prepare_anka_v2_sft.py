@@ -59,6 +59,31 @@ _SPAM_RE = re.compile(
     re.IGNORECASE,
 )
 _MADDE_SPLIT_RE = re.compile(r"(?m)^(?=(?:Madde|MADDE|Ek Madde|Geçici Madde)\s+\d+)")
+_DOUBLED_PREFIX_RE = re.compile(
+    r"^(?:(?:Teknik Çözüm|Usta Marangoz|Usta Cevabı|Teknik Rapor)\s*:\s*){2,}",
+    re.IGNORECASE,
+)
+
+# Kanun dosya adı -> resmi başlık + sayı (index_semantic_qdrant.py ile birebir aynı zarf)
+_LAW_TITLE_MAP: Dict[str, Tuple[str, str]] = {
+    "0657_devlet_memurlari_kanunu.txt": ("Devlet Memurları Kanunu", "657"),
+    "2577_idari_yargilama_usulu_kanunu.txt": ("İdari Yargılama Usulü Kanunu", "2577"),
+    "2872_cevre_kanunu.txt": ("Çevre Kanunu", "2872"),
+    "3194_imar_kanunu.txt": ("İmar Kanunu", "3194"),
+    "4708_yapi_denetimi_hakkinda_kanun.txt": ("Yapı Denetimi Hakkında Kanun", "4708"),
+    "4721_turk_medeni_kanunu.txt": ("Türk Medeni Kanunu", "4721"),
+    "4857_is_kanunu.txt": ("İş Kanunu", "4857"),
+    "5237_turk_ceza_kanunu.txt": ("Türk Ceza Kanunu", "5237"),
+    "5271_ceza_muhakemeleri_kanunu.txt": ("Ceza Muhakemesi Kanunu", "5271"),
+    "5378_engelliler_hakkinda_kanun.txt": ("Engelliler Hakkında Kanun", "5378"),
+    "5510_sosyal_sigortalar_ve_genel_saglik_sigortasi_kanunu.txt": ("Sosyal Sigortalar ve Genel Sağlık Sigortası Kanunu", "5510"),
+    "6098_turk_borclar_kanunu.txt": ("Türk Borçlar Kanunu", "6098"),
+    "6100_hukuk_muhakemeleri_kanunu.txt": ("Hukuk Muhakemeleri Kanunu", "6100"),
+    "6331_is_sagligi_ve_guvenligi_kanunu.txt": ("İş Sağlığı ve Güvenliği Kanunu", "6331"),
+    "6446_elektrik_piyasasi_kanunu.txt": ("Elektrik Piyasası Kanunu", "6446"),
+    "6502_tuketicinin_korunmasi_hakkinda_kanun.txt": ("Tüketicinin Korunması Hakkında Kanun", "6502"),
+    "6698_kisisel_verilerin_korunmasi_kanunu.txt": ("Kişisel Verilerin Korunması Kanunu", "6698"),
+}
 
 _WORKER_TOK: Optional[KristalTokenizer] = None
 _WORKER_BOS_ID: int = 2
@@ -114,12 +139,17 @@ def _normalize_record(
         ins = "Aşağıdaki soruyu adım adım ve doğru biçimde yanıtla."
         inp = str(row.get("question") or row.get("problem") or "")
         out = str(row.get("answer") or "")
+    elif "cevap" in row and "soru" in row:
+        ins = str(row.get("instruction") or "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla.")
+        inp = str(row.get("soru") or "")
+        out = str(row.get("cevap") or "")
     else:
         return None
 
     ins = _clean_text(ins)
     inp = _clean_text(inp)
     out = _clean_text(out)
+    out = _DOUBLED_PREFIX_RE.sub("Teknik Çözüm: ", out)
     if not out or (not ins and not inp):
         return None
     if len(out) < 4:
@@ -323,6 +353,129 @@ def generate_synthetic_rag_records(
     return records
 
 
+def generate_numeric_fidelity_rag_records(
+    legal_dir: Optional[str],
+    target_count: int,
+    seed: int = 20261215,
+) -> List[Tuple[str, str, str, str]]:
+    """Canlı kanun_madde_sem zarfıyla birebir örtüşen, sayısal ve bent-birebir RAG-Alıntı örnekleri üretir.
+
+    Amaç:
+    - 'İş Kanunu (Sayı: 4857) Madde 17 - ...' biçiminde kanun sayısını (4857, 6698 vb.)
+      tek rakam bile değiştirmeden aktarmayı öğretmek.
+    - 'a) ... b) ... c) ...' bent listelerini atlamadan baştan itibaren birebir alıntılatmak.
+    """
+    if target_count <= 0 or not legal_dir or not os.path.isdir(legal_dir):
+        return []
+
+    rng = random.Random(seed)
+    articles: List[Tuple[str, str, str, str]] = []  # (law_name, law_no, madde, body)
+    clause_articles: List[Tuple[str, str, str, str]] = []
+
+    for path in sorted(glob.glob(os.path.join(legal_dir, "*.txt"))):
+        fname = os.path.basename(path)
+        if fname in _LAW_TITLE_MAP:
+            law_name, law_no = _LAW_TITLE_MAP[fname]
+        else:
+            parts = fname.replace(".txt", "").split("_", 1)
+            law_no = parts[0].lstrip("0") or parts[0]
+            law_name = (parts[1] if len(parts) > 1 else parts[0]).replace("_", " ").title()
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            raw = f.read()
+        for ch in _MADDE_SPLIT_RE.split(raw):
+            ch = _clean_text(ch)
+            if len(ch) < 60 or len(ch) > 1050:
+                continue
+            m = re.match(r"^((?:Madde|MADDE|Ek Madde|Geçici Madde)\s+\d+)", ch)
+            if not m:
+                continue
+            madde = m.group(1)
+            item = (law_name, law_no, madde, ch)
+            articles.append(item)
+            if "a)" in ch and "b)" in ch:
+                clause_articles.append(item)
+
+    if not articles:
+        return []
+
+    q_num_templates = [
+        "{law_no} sayılı {law_name} {madde} ne düzenlemektedir?",
+        "{law_name} {madde} hükmünü kanun numarasıyla birlikte aktar.",
+        "Belgeye göre {law_no} sayılı kanunun {madde} düzenlemesi nedir?",
+        "{madde} uyarınca kural ve süreler nelerdir?",
+    ]
+    q_id_templates = [
+        "Verilen belge hangi kanunun kaçıncı maddesine aittir?",
+        "Bu hüküm hangi sayılı kanunun hangi maddesinde yer alır?",
+    ]
+
+    records: List[Tuple[str, str, str, str]] = []
+    for i in range(target_count):
+        # %35 bentli (a/b/c) maddelere, %65 tüm maddelere ağırlık ver
+        if clause_articles and (i % 100) < 35:
+            law_name, law_no, madde, body = rng.choice(clause_articles)
+        else:
+            law_name, law_no, madde, body = rng.choice(articles)
+
+        doc = f"{law_name} (Sayı: {law_no}) {body}"
+        if (i % 5) == 0:
+            # Kanun sayısı + madde numarası sadakat sorusu
+            q = rng.choice(q_id_templates)
+            first_sent = re.split(r"(?<=[.!?])\s+", body)[0].strip()
+            if len(first_sent) > 260:
+                first_sent = first_sent[:260].rsplit(" ", 1)[0] + "."
+            out = (
+                f"Verilen belge {law_no} sayılı {law_name} {madde} hükmüne aittir. "
+                f"Madde metnine göre: {first_sent}"
+            )
+        else:
+            # Tam ve sıralı alıntı (a) bendinden başlayarak kırpmadan aktar)
+            q = rng.choice(q_num_templates).format(
+                law_no=law_no, law_name=law_name, madde=madde
+            )
+            quote = body if len(body) <= 460 else body[:460].rsplit(" ", 1)[0] + "."
+            out = f"{law_no} sayılı {law_name} {madde} uyarınca: {quote}"
+
+        inp = f"<BELGE> {doc} </BELGE> {q}"
+        records.append(("Belgeye dayanarak yanıtla.", inp, out, "synth_rag_numeric"))
+
+    rng.shuffle(records)
+    return records
+
+
+def generate_domain_rag_cards(
+    jsonl_paths: Sequence[str],
+    target_count: int,
+    seed: int = 20261216,
+) -> List[Tuple[str, str, str, str]]:
+    """Marangoz, bahçıvan ve genel bilgi JSONL kayıtlarından `<BELGE> konu — yanıt </BELGE>` SFT örnekleri üretir."""
+    if target_count <= 0 or not jsonl_paths:
+        return []
+    rng = random.Random(seed)
+    pool: List[Tuple[str, str]] = []
+    for spec in jsonl_paths:
+        for path in sorted(glob.glob(spec)) or ([spec] if os.path.isfile(spec) else []):
+            for ins, inp, out, _ in iter_jsonl_records(path, os.path.basename(path)):
+                if "<BELGE>" in inp or "<BELGE>" in out:
+                    continue
+                topic = inp if inp else ins
+                if len(topic) < 8 or len(out) < 15 or len(topic) + len(out) > 900:
+                    continue
+                pool.append((topic, out))
+
+    if not pool:
+        return []
+
+    records: List[Tuple[str, str, str, str]] = []
+    for _ in range(target_count):
+        topic, ans = rng.choice(pool)
+        doc = f"{topic} — {ans}"
+        inp = f"<BELGE> {doc} </BELGE> {topic}"
+        records.append(("Belgeye dayanarak yanıtla.", inp, ans, "synth_rag_domain_card"))
+    rng.shuffle(records)
+    return records
+
+
 def _worker_init(vocab_path: str, roots_path: str, block_size: int) -> None:
     global _WORKER_TOK, _WORKER_BOS_ID, _WORKER_EOS_ID, _WORKER_OUT_CLOSE_ID, _WORKER_UNK_ID, _WORKER_BLOCK_SIZE
     vocab = Vocabulary()
@@ -484,6 +637,22 @@ def build_sft_dataset(args: argparse.Namespace) -> Dict[str, Any]:
         for rec in synth:
             _add_record(rec)
 
+    # 6. Sayısal-sadakat ve bent-birebir kanun RAG-Alıntı (Tur 2)
+    if getattr(args, "numeric_rag_count", 0) > 0:
+        num_synth = generate_numeric_fidelity_rag_records(
+            args.legal_dir, args.numeric_rag_count, seed=args.seed + 1
+        )
+        for rec in num_synth:
+            _add_record(rec)
+
+    # 7. Alan bilgi kartları RAG-Alıntı (marangoz / bahçıvan / genel)
+    if getattr(args, "domain_rag_count", 0) > 0 and getattr(args, "domain_rag_jsonl", None):
+        dom_synth = generate_domain_rag_cards(
+            args.domain_rag_jsonl, args.domain_rag_count, seed=args.seed + 2
+        )
+        for rec in dom_synth:
+            _add_record(rec)
+
     rng = random.Random(args.seed)
     rng.shuffle(raw_records)
     print(f"[SFT_PREP] Ham tekil/ağırlıklı kayıt: {len(raw_records):,}", flush=True)
@@ -625,6 +794,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--legal-dir", default="data/legal_korpus")
     p.add_argument("--gts-txt", default="data/kulliyat_v2/gts_definitions.txt")
     p.add_argument("--rag-synth-count", type=int, default=6000)
+    p.add_argument("--numeric-rag-count", type=int, default=0)
+    p.add_argument("--domain-rag-jsonl", action="append", default=[])
+    p.add_argument("--domain-rag-count", type=int, default=0)
     p.add_argument("--allow-frozen-write", action="store_true")
     return p.parse_args(argv)
 

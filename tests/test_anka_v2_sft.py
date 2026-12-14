@@ -173,6 +173,23 @@ def test_sft_record_normalization_schemas() -> None:
     )
     assert spam is None
 
+    # Tur 2: bahcivan_arena soru/cevap şeması + çift Teknik Çözüm temizliği
+    r5 = _normalize_record(
+        {"soru": "Gül ne zaman budanır?", "cevap": "Güller ilkbahar başında budanır."},
+        "bahcivan_arena",
+    )
+    assert r5 is not None and r5[1] == "Gül ne zaman budanır?" and "ilkbahar" in r5[2]
+
+    r6 = _normalize_record(
+        {
+            "instruction": "Dolgu verniği nasıl sürülür?",
+            "input": "",
+            "output": "Teknik Çözüm: Teknik Çözüm: Önce zımpara yapılır.",
+        },
+        "marangoz",
+    )
+    assert r6 is not None and r6[2] == "Teknik Çözüm: Önce zımpara yapılır."
+
 
 @pytest.mark.skipif(
     not (VOCAB_PATH.exists() and ROOTS_PATH.exists()),
@@ -462,6 +479,62 @@ def test_parse_legal_articles_covers_4857_and_6698() -> None:
     m63 = [d for d in docs if d["law_no"] == "4857" and d["madde"].lower() == "madde 63"]
     assert m17 and "iki hafta" in m17[0]["text"].lower()
     assert m63 and ("kırkbeş" in m63[0]["text"].lower() or "kırk beş" in m63[0]["text"].lower())
+
+
+@pytest.mark.skipif(
+    not (REPO_ROOT / "data" / "legal_korpus").is_dir(),
+    reason="data/legal_korpus yok",
+)
+def test_numeric_fidelity_rag_and_jsonl_cards(tmp_path: Path) -> None:
+    from scripts.index_semantic_qdrant import parse_jsonl_knowledge_cards
+    from scripts.prepare_anka_v2_sft import (
+        generate_domain_rag_cards,
+        generate_numeric_fidelity_rag_records,
+    )
+
+    num_recs = generate_numeric_fidelity_rag_records(
+        str(REPO_ROOT / "data" / "legal_korpus"), target_count=30, seed=7
+    )
+    assert len(num_recs) == 30
+    assert any("(Sayı:" in inp and "sayılı" in out for _, inp, out, _ in num_recs)
+
+    sample = tmp_path / "cards.jsonl"
+    sample.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {"soru": "Gül budama?", "cevap": "İlkbahar başında 45 derece açıyla budanır."},
+                    ensure_ascii=False,
+                ),
+                json.dumps(
+                    {
+                        "instruction": "Dolgu verniği nedir?",
+                        "input": "",
+                        "output": "Teknik Çözüm: Teknik Çözüm: Ahşap gözeneklerini dolduran astardır.",
+                    },
+                    ensure_ascii=False,
+                ),
+                json.dumps(
+                    {
+                        "instruction": "Belgeye dayanarak yanıtla.",
+                        "input": "<BELGE> İç içe belge atlanmalı </BELGE> Soru?",
+                        "output": "Bu satır kartlara girmemeli.",
+                    },
+                    ensure_ascii=False,
+                ),
+            ]
+        ),
+        encoding="utf-8",
+    )
+    cards = parse_jsonl_knowledge_cards([str(sample)], domain="test_dom")
+    assert len(cards) == 2
+    assert all("Teknik Çözüm: Teknik Çözüm:" not in c["text"] for c in cards)
+    assert all("<BELGE>" not in c["text"] for c in cards)
+
+    dom_recs = generate_domain_rag_cards([str(sample)], target_count=6, seed=9)
+    assert len(dom_recs) == 6
+    assert all("<BELGE>" in inp and "—" in inp for _, inp, _, _ in dom_recs)
+
 
 
 

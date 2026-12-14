@@ -31,6 +31,11 @@ from src.rag.embedding import generate_sparse_vector
 from src.rag.semantic_embedding import DEFAULT_SEMANTIC_MODEL, SemanticEmbedder
 from src.rag.vector_memory import VectorMemory
 
+_DOUBLED_PREFIX_RE = re.compile(
+    r"^(?:(?:Teknik Çözüm|Usta Marangoz|Usta Cevabı|Teknik Rapor)\s*:\s*){2,}",
+    re.IGNORECASE,
+)
+
 _MADDE_SPLIT_RE = re.compile(r"(?m)^(?=(?:Madde|MADDE|Ek Madde|EK MADDE|Geçici Madde|GEÇİCİ MADDE)\s+\d+)")
 _WS_RE = re.compile(r"\s+")
 
@@ -99,12 +104,84 @@ def parse_legal_articles(legal_dir: str) -> List[Dict[str, Any]]:
     return docs
 
 
+def parse_jsonl_knowledge_cards(
+    jsonl_paths: Sequence[str],
+    domain: str,
+    max_cards: int = 0,
+) -> List[Dict[str, Any]]:
+    """SFT / arena JSONL dosyalarından tekilleştirilmiş semantik bilgi kartları çıkarır."""
+    import json
+
+    docs: List[Dict[str, Any]] = []
+    seen: set[bytes] = set()
+    for path in jsonl_paths:
+        if not os.path.isfile(path):
+            continue
+        fname = os.path.basename(path)
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                q = str(
+                    row.get("soru")
+                    or row.get("input")
+                    or row.get("instruction")
+                    or row.get("user")
+                    or ""
+                ).strip()
+                ins = str(row.get("instruction") or "").strip()
+                ans = str(
+                    row.get("cevap")
+                    or row.get("output")
+                    or row.get("assistant")
+                    or ""
+                ).strip()
+                if not ans or len(ans) < 15:
+                    continue
+                if "<BELGE>" in q or "<BELGE>" in ans:
+                    continue
+                ans = _DOUBLED_PREFIX_RE.sub("Teknik Çözüm: ", ans)
+                # Eğer soru input'ta yoksa instruction'ı kullan
+                topic = q if q else ins
+                if not topic:
+                    continue
+                card = _WS_RE.sub(" ", f"{topic} — {ans}").strip()
+                if len(card) > 1200:
+                    card = card[:1200].rsplit(" ", 1)[0]
+                h = hashlib.blake2b(card.lower().encode("utf-8"), digest_size=12).digest()
+                if h in seen:
+                    continue
+                seen.add(h)
+                docs.append(
+                    {
+                        "text": card,
+                        "law_name": domain,
+                        "law_no": domain,
+                        "madde": f"{domain}_{len(docs)+1}",
+                        "source_file": fname,
+                    }
+                )
+                if max_cards > 0 and len(docs) >= max_cards:
+                    return docs
+    return docs
+
+
 def index_legal_semantic(args: argparse.Namespace) -> Dict[str, Any]:
     t0 = time.time()
-    docs = parse_legal_articles(args.legal_dir)
+    if args.mode == "jsonl":
+        docs = parse_jsonl_knowledge_cards(args.jsonl, domain=args.collection, max_cards=args.max_cards)
+    else:
+        docs = parse_legal_articles(args.legal_dir)
     if not docs:
-        raise RuntimeError(f"Hiç kanun maddesi ayrıştırılamadı: {args.legal_dir}")
-    print(f"[SEM_IDX] Ayrıştırılan kanun maddesi: {len(docs):,}", flush=True)
+        raise RuntimeError(f"Hiç belge ayrıştırılamadı (mode={args.mode})")
+    print(f"[SEM_IDX] Ayrıştırılan belge ({args.collection}): {len(docs):,}", flush=True)
 
     vocab = Vocabulary()
     vocab.load(args.vocab, freeze=True)
@@ -168,8 +245,8 @@ def index_legal_semantic(args: argparse.Namespace) -> Dict[str, Any]:
             point_ids=point_ids,
         )
         total_upserted += len(batch)
-        if total_upserted % 500 == 0 or total_upserted == len(docs):
-            print(f"  [SEM_IDX] {total_upserted:,}/{len(docs):,} madde indekslendi", flush=True)
+        if total_upserted % (batch_size * 4) == 0 or total_upserted == len(docs):
+            print(f"  [SEM_IDX] {total_upserted:,}/{len(docs):,} belge indekslendi", flush=True)
 
     count = vm.client.count(collection_name=args.collection).count
     vm.close()
@@ -189,7 +266,10 @@ def index_legal_semantic(args: argparse.Namespace) -> Dict[str, Any]:
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Semantik + Morfolojik hibrit Qdrant indeksleyici")
+    p.add_argument("--mode", choices=("legal", "jsonl"), default="legal")
     p.add_argument("--legal-dir", default="data/legal_korpus")
+    p.add_argument("--jsonl", action="append", default=[], help="--mode jsonl için JSONL kaynak yolları")
+    p.add_argument("--max-cards", type=int, default=0, help="JSONL modunda azami kart sayısı (0=sınırsız)")
     p.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json")
     p.add_argument("--roots", default="data/lexicon/roots.tsv")
     p.add_argument("--qdrant-url", default="http://192.168.1.22:6333")

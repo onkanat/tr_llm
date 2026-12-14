@@ -30,6 +30,8 @@ class AskRequest(BaseModel):
     max_new_tokens: int = Field(default=128, ge=8, le=320)
     temperature: float = Field(default=0.0, ge=0.0, le=1.5)
     top_k: int = Field(default=40, ge=1, le=200)
+    repetition_penalty: Optional[float] = Field(default=None, ge=1.0, le=2.0)
+    no_repeat_ngram_size: Optional[int] = Field(default=None, ge=0, le=12)
 
 
 class RetrieveRequest(BaseModel):
@@ -234,7 +236,11 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
 
     @app.post("/api/ask")
     def api_ask(req: AskRequest) -> Dict[str, Any]:
-        route = route_query(req.query, available_adapters=engine.adapter_names)
+        route = route_query(
+            req.query,
+            available_adapters=engine.adapter_names,
+            available_collections=engine.rag_collections,
+        )
         if req.adapter == "auto":
             chosen_adapter = route.adapter
         elif req.adapter == "base" or req.adapter in engine.adapter_names:
@@ -246,6 +252,18 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
             )
 
         use_rag = req.use_rag if req.use_rag is not None else route.use_rag
+        # Seçilen uzmana özel koleksiyon mevcutsa onu hedefle
+        from src.gateway.anka_v2_router import DOMAIN_RAG_COLLECTION
+
+        preferred_col = DOMAIN_RAG_COLLECTION.get(chosen_adapter)
+        target_cols = (
+            [preferred_col]
+            if preferred_col and preferred_col in engine.rag_collections
+            else None
+        )
+        # Genel (base) koleksiyonda düşük skorlu alakasız belge enjeksiyonunu önle
+        # (RRF skoru > 0.58 için hem semantik dense hem morfolojik sparse uyumu gerekir)
+        min_score = 0.58 if (chosen_adapter == "base" and req.use_rag is None) else 0.0
 
         with infer_lock:
             res = engine.ask(
@@ -253,10 +271,14 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
                 instruction=req.instruction,
                 use_rag=bool(use_rag),
                 doc_text=req.doc_text,
+                rag_collections=target_cols,
                 adapter=chosen_adapter,
                 max_new_tokens=req.max_new_tokens,
                 temperature=req.temperature,
                 top_k=req.top_k,
+                repetition_penalty=req.repetition_penalty,
+                no_repeat_ngram_size=req.no_repeat_ngram_size,
+                min_rag_score=min_score,
             )
         res["route"] = route.to_dict()
         return res

@@ -91,23 +91,28 @@ run_domain() {
     --out-md "data/eval/anka_v2_lora_${domain}_hukum.md"
 }
 
-# 1. Hukuk Uzmanı (mevzuat + RAG alıntı + kanun sentetik RAG)
+# 1. Hukuk Uzmanı (mevzuat + RAG alıntı + sayısal-sadakat kanun RAG)
 run_domain "legal" \
-  --rag-synth-count 3000 \
+  --rag-synth-count 2000 \
+  --numeric-rag-count 2500 \
   --legal-dir data/legal_korpus \
   --gts-txt "" \
   --jsonl "data/pedagogy/legal_canonical_sft_v3.jsonl::2::0" \
   --jsonl "data/pedagogy/rag_alinti_sft.jsonl::4::0"
 
-# 2. Marangoz Uzmanı
+# 2. Marangoz Uzmanı (alan SFT + marangoz_sem <BELGE> kartları)
 run_domain "marangoz" \
   --rag-synth-count 0 \
+  --domain-rag-jsonl "data/pedagogy/marangoz_canonical_sft.jsonl" \
+  --domain-rag-count 1500 \
   --jsonl "data/pedagogy/marangoz_canonical_sft.jsonl::2::0" \
   --jsonl "data/pedagogy/carpenter_specialization_dataset.jsonl::1::0"
 
-# 3. Bahçıvan Uzmanı
+# 3. Bahçıvan Uzmanı (alan SFT + bahcivan_sem <BELGE> kartları)
 run_domain "bahcivan" \
   --rag-synth-count 0 \
+  --domain-rag-jsonl "data/pedagogy/bahcivan_arena.jsonl" \
+  --domain-rag-count 1200 \
   --jsonl "data/pedagogy/bahcivan_canonical_sft.jsonl::2::0" \
   --jsonl "data/pedagogy/bahcivan_arena.jsonl::2::0"
 

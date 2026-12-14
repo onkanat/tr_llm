@@ -283,8 +283,11 @@ class AnkaV2Engine:
         max_new_tokens: int = 96,
         temperature: float = 0.0,
         top_k: Optional[int] = 40,
+        repetition_penalty: Optional[float] = None,
+        no_repeat_ngram_size: Optional[int] = None,
+        min_rag_score: float = 0.0,
     ) -> Dict[str, Any]:
-        """Sorguyu isteğe bağlı RAG ve LoRA adaptörüyle yanıtlar."""
+        """Sorguyu isteğe bağlı RAG, tekrar cezası ve LoRA adaptörüyle yanıtlar."""
         t0 = time.time()
         if adapter is not None:
             self.activate_adapter(adapter)
@@ -292,7 +295,7 @@ class AnkaV2Engine:
         rag_hit: Optional[Dict[str, Any]] = None
         if doc_text is None and use_rag and self._memories:
             hits = self.retrieve(query, top_k=3, collections=rag_collections)
-            if hits:
+            if hits and float(hits[0].get("score", 0.0)) >= min_rag_score:
                 rag_hit = hits[0]
                 doc_text = str(rag_hit.get("text", "")).strip()
 
@@ -300,6 +303,18 @@ class AnkaV2Engine:
             "Belgeye dayanarak yanıtla."
             if doc_text
             else "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla."
+        )
+
+        # RAG alıntı modunda daha yumuşak, açık üretimde daha sıkı tekrar koruması
+        eff_rep = (
+            repetition_penalty
+            if repetition_penalty is not None
+            else (1.06 if doc_text else 1.15)
+        )
+        eff_ngram = (
+            no_repeat_ngram_size
+            if no_repeat_ngram_size is not None
+            else (6 if doc_text else 4)
         )
 
         prompt_ids, doc_ids = self._fit_rag_prompt(
@@ -316,6 +331,8 @@ class AnkaV2Engine:
             temperature=temperature,
             top_k=top_k if temperature > 0.0 else None,
             eos_id=eos_id,
+            repetition_penalty=eff_rep,
+            no_repeat_ngram_size=eff_ngram,
         )[0].tolist()
 
         gen_ids = out[len(prompt_ids) :]

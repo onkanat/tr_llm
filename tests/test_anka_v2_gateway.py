@@ -19,25 +19,54 @@ ROOTS_PATH = REPO_ROOT / "data" / "lexicon" / "roots.tsv"
 
 
 def test_domain_router_deterministic_routing() -> None:
-    r_leg = route_query("4857 sayılı İş Kanunu'nda ihbar süresi nedir?")
+    # Sadece kanun_madde_sem bağlıyken yalnızca hukuk RAG açılır
+    r_leg = route_query(
+        "4857 sayılı İş Kanunu'nda ihbar süresi nedir?",
+        available_collections=["kanun_madde_sem"],
+    )
     assert r_leg.adapter == "legal"
     assert r_leg.use_rag is True
+    assert r_leg.rag_collection == "kanun_madde_sem"
 
-    r_kvkk = route_query("6698 sayılı KVKK veri sorumlusu başvuruyu kaç günde yanıtlar?")
+    r_kvkk = route_query(
+        "6698 sayılı KVKK veri sorumlusu başvuruyu kaç günde yanıtlar?",
+        available_collections=["kanun_madde_sem"],
+    )
     assert r_kvkk.adapter == "legal"
     assert r_kvkk.use_rag is True
 
-    r_mar = route_query("Masif ahşap dolap zımpara ve vernik uygulaması nasıl yapılır?")
+    r_mar_no_rag = route_query(
+        "Masif ahşap dolap zımpara ve vernik uygulaması nasıl yapılır?",
+        available_collections=["kanun_madde_sem"],
+    )
+    assert r_mar_no_rag.adapter == "marangoz"
+    assert r_mar_no_rag.use_rag is False
+
+    # Tüm alan koleksiyonları bağlıyken her uzman kendi _sem koleksiyonuna bağlanır
+    all_cols = ["kanun_madde_sem", "marangoz_sem", "bahcivan_sem", "genel_sem"]
+    r_mar = route_query(
+        "Masif ahşap dolap zımpara ve vernik uygulaması nasıl yapılır?",
+        available_collections=all_cols,
+    )
     assert r_mar.adapter == "marangoz"
-    assert r_mar.use_rag is False
+    assert r_mar.use_rag is True
+    assert r_mar.rag_collection == "marangoz_sem"
 
-    r_bah = route_query("Gül budama ve domates fidesi sulama zamanı ne zamandır?")
+    r_bah = route_query(
+        "Gül budama ve domates fidesi sulama zamanı ne zamandır?",
+        available_collections=all_cols,
+    )
     assert r_bah.adapter == "bahcivan"
-    assert r_bah.use_rag is False
+    assert r_bah.use_rag is True
+    assert r_bah.rag_collection == "bahcivan_sem"
 
-    r_base = route_query("Türkiye'nin başkenti neresidir?")
+    r_base = route_query(
+        "Türkiye'nin başkenti neresidir?",
+        available_collections=all_cols,
+    )
     assert r_base.adapter == "base"
-    assert r_base.use_rag is False
+    assert r_base.use_rag is True
+    assert r_base.rag_collection == "genel_sem"
 
 
 @pytest.mark.skipif(

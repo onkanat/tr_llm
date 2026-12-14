@@ -279,10 +279,13 @@ class AnkaV2Model(nn.Module):
         top_k: Optional[int] = None,
         eos_id: Optional[int] = None,
         suppress_ids: Optional[Iterable[int]] = None,
+        repetition_penalty: float = 1.0,
+        no_repeat_ngram_size: int = 0,
     ) -> torch.Tensor:
         was_training = self.training
         self.eval()
         suppress_list = list(suppress_ids) if suppress_ids is not None else []
+        prompt_len = idx.size(1)
         try:
             if max_new_tokens <= 0:
                 return idx
@@ -300,6 +303,31 @@ class AnkaV2Model(nn.Module):
                 next_logits = logits[:, -1, :].float()
                 if suppress_list:
                     next_logits[:, suppress_list] = float("-inf")
+
+                # Yalnızca üretilen çıktı kısmında tekrar cezası ve n-gram kilidi uygula
+                # (prompt içindeki <BELGE> alıntı kopyalamasına ceza vermez!)
+                gen_len = out.size(1) - prompt_len
+                if repetition_penalty > 1.0 and gen_len > 0:
+                    for b in range(out.size(0)):
+                        seen_ids = torch.unique(out[b, prompt_len:])
+                        scores = next_logits[b, seen_ids]
+                        next_logits[b, seen_ids] = torch.where(
+                            scores < 0,
+                            scores * repetition_penalty,
+                            scores / repetition_penalty,
+                        )
+
+                if no_repeat_ngram_size >= 2 and gen_len >= no_repeat_ngram_size - 1:
+                    n = no_repeat_ngram_size
+                    for b in range(out.size(0)):
+                        gen_seq = out[b, prompt_len:].tolist()
+                        prefix = tuple(gen_seq[-(n - 1) :])
+                        banned: List[int] = []
+                        for i in range(len(gen_seq) - n + 1):
+                            if tuple(gen_seq[i : i + n - 1]) == prefix:
+                                banned.append(gen_seq[i + n - 1])
+                        if banned:
+                            next_logits[b, banned] = float("-inf")
 
                 if temperature <= 0.0:
                     next_tok = torch.argmax(next_logits, dim=-1, keepdim=True)

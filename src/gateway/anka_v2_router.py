@@ -134,6 +134,14 @@ def _tr_lower(text: str) -> str:
     return (text or "").translate(_TR_LOWER_MAP).lower()
 
 
+DOMAIN_RAG_COLLECTION: Dict[str, str] = {
+    "legal": "kanun_madde_sem",
+    "marangoz": "marangoz_sem",
+    "bahcivan": "bahcivan_sem",
+    "base": "genel_sem",
+}
+
+
 @dataclass(frozen=True)
 class RouteDecision:
     adapter: str
@@ -141,6 +149,7 @@ class RouteDecision:
     confidence: float
     scores: Dict[str, float]
     matched_terms: Dict[str, List[str]]
+    rag_collection: Optional[str] = None
 
     def to_dict(self) -> Dict[str, object]:
         return asdict(self)
@@ -149,11 +158,13 @@ class RouteDecision:
 def route_query(
     query: str,
     available_adapters: Sequence[str] = ("legal", "marangoz", "bahcivan"),
+    available_collections: Sequence[str] = ("kanun_madde_sem", "marangoz_sem", "bahcivan_sem", "genel_sem"),
     min_score: float = 1.8,
 ) -> RouteDecision:
-    """Sorguyu deterministik olarak en uygun LoRA uzmanına ve RAG moduna yönlendirir."""
+    """Sorguyu deterministik olarak en uygun LoRA uzmanına ve alan RAG koleksiyonuna yönlendirir."""
     low = _tr_lower(query)
     avail = set(available_adapters)
+    avail_cols = set(available_collections)
     scores: Dict[str, float] = {d: 0.0 for d in DOMAIN_KEYWORDS}
     matched: Dict[str, List[str]] = {d: [] for d in DOMAIN_KEYWORDS}
 
@@ -172,19 +183,23 @@ def route_query(
     eligible.sort(key=lambda item: (-item[1], item[0]))
 
     if not eligible:
+        base_col = DOMAIN_RAG_COLLECTION["base"]
+        has_base_col = base_col in avail_cols
         return RouteDecision(
             adapter="base",
-            use_rag=False,
+            use_rag=has_base_col,
             confidence=1.0,
             scores={k: round(v, 2) for k, v in scores.items()},
             matched_terms={k: v for k, v in matched.items() if v},
+            rag_collection=base_col if has_base_col else None,
         )
 
     best_domain, best_score = eligible[0]
     total_score = sum(s for _, s in eligible) or best_score
     conf = min(1.0, best_score / max(total_score, 1e-6))
-    # Hukuk/mevzuat sorgularında canlı kanun_madde_sem RAG'ı otomatik aç
-    use_rag = best_domain == "legal"
+    target_col = DOMAIN_RAG_COLLECTION.get(best_domain)
+    has_col = bool(target_col and target_col in avail_cols)
+    use_rag = has_col or (best_domain == "legal")
 
     return RouteDecision(
         adapter=best_domain,
@@ -192,4 +207,5 @@ def route_query(
         confidence=round(conf, 4),
         scores={k: round(v, 2) for k, v in scores.items()},
         matched_terms={k: v for k, v in matched.items() if v},
+        rag_collection=target_col if has_col else None,
     )
