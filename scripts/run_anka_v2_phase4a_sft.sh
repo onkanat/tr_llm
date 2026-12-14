@@ -67,7 +67,11 @@ if [[ -f "${SFT_TR_DIR}/oztrkoguz__Open_Math_Instruct_Turkish/data/train-00000-o
   PREP_ARGS+=(--parquet "${SFT_TR_DIR}/oztrkoguz__Open_Math_Instruct_Turkish/data/train-00000-of-00001.parquet::5000")
 fi
 
-"$PY" scripts/prepare_anka_v2_sft.py "${PREP_ARGS[@]}"
+if [[ "${FORCE_PREP:-0}" == "1" || ! -f "${SFT_OUT}/sft.meta.json" ]]; then
+  "$PY" scripts/prepare_anka_v2_sft.py "${PREP_ARGS[@]}" --allow-frozen-write
+else
+  echo "  [ATLANDI] ${SFT_OUT}/sft.meta.json zaten mevcut (yeniden derlemek için FORCE_PREP=1)."
+fi
 
 STRATA_WAS_ACTIVE=0
 restore_strata() {
@@ -103,7 +107,8 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 "$PY" scripts/train_anka_v2_
   --warmup-steps 100 \
   --eval-every 200 \
   --save-every 400 \
-  --run-probes
+  --run-probes \
+  --allow-frozen-write
 
 BEST_SFT="${SAVE_CKPT%.pt}_best.pt"
 echo "=== [AŞAMA 3] Faz 4a SFT Değerlendirme ve Hüküm Raporu ==="
