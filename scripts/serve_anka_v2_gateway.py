@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Anka v2 — Çok-Uzmanlı (LoRA) + Semantik/Morfolojik Qdrant RAG Gateway Başlatıcı."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from typing import Dict, Optional, Sequence
+
+import uvicorn
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from src.gateway.anka_v2_server import create_anka_v2_app
+from src.llm.anka_v2_engine import AnkaV2Engine
+
+DEFAULT_ADAPTERS: Dict[str, str] = {
+    "legal": "data/anka_v2/anka_v2_lora_legal_best.pt",
+    "marangoz": "data/anka_v2/anka_v2_lora_marangoz_best.pt",
+    "bahcivan": "data/anka_v2/anka_v2_lora_bahcivan_best.pt",
+}
+
+
+def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Anka v2 çok-uzmanlı RAG HTTP Gateway")
+    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--checkpoint", default="data/anka_v2/anka_v2_sft_v1_best.pt")
+    p.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json")
+    p.add_argument("--roots", default="data/lexicon/roots.tsv")
+    p.add_argument("--device", default="auto")
+    p.add_argument("--qdrant-url", default=os.environ.get("QDRANT_URL", "http://192.168.1.22:6333"))
+    p.add_argument("--rag-collections", default="kanun_madde_sem")
+    p.add_argument("--semantic-model", default="intfloat/multilingual-e5-base")
+    p.add_argument("--semantic-device", default="cpu")
+    p.add_argument(
+        "--adapter",
+        action="append",
+        default=[],
+        help="Ek/özel LoRA adaptör kaydı: ad=yol.pt (verilmezse data/anka_v2/anka_v2_lora_*_best.pt otomatik yüklenir)",
+    )
+    p.add_argument("--no-rag", action="store_true")
+    return p.parse_args(argv)
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = parse_args(argv)
+    rag_cols = tuple(c.strip() for c in args.rag_collections.split(",") if c.strip())
+
+    engine = AnkaV2Engine(
+        checkpoint_path=args.checkpoint,
+        vocab_path=args.vocab,
+        roots_path=args.roots,
+        device=args.device,
+        qdrant_url=None if args.no_rag else args.qdrant_url,
+        rag_collections=rag_cols,
+        semantic_model=None if args.no_rag else args.semantic_model,
+        semantic_device=args.semantic_device,
+    )
+
+    # Adaptörleri yükle
+    adapters: Dict[str, str] = {}
+    if args.adapter:
+        for spec in args.adapter:
+            if "=" not in spec:
+                raise ValueError(f"--adapter biçimi 'ad=yol.pt' olmalı: {spec}")
+            k, v = spec.split("=", 1)
+            adapters[k.strip()] = v.strip()
+    else:
+        for name, path in DEFAULT_ADAPTERS.items():
+            if os.path.exists(path):
+                adapters[name] = path
+
+    for name, path in adapters.items():
+        if os.path.exists(path):
+            engine.register_adapter(name, path)
+            print(f"[GATEWAY_V2] LoRA yüklendi: {name} <- {path}", flush=True)
+
+    # Semantik embedder'ı ilk istekte gecikme olmaması için önceden ısıt
+    if engine._semantic_embedder is not None:
+        _ = engine._semantic_embedder.dim
+        print(
+            f"[GATEWAY_V2] Semantik embedder hazır: {args.semantic_model} ({args.semantic_device})",
+            flush=True,
+        )
+
+    print(
+        f"[GATEWAY_V2] Dinleniyor: http://{args.host}:{args.port} | "
+        f"device={engine.device} | adapters={engine.adapter_names} | "
+        f"rag={engine.rag_collections}",
+        flush=True,
+    )
+    app = create_anka_v2_app(engine)
+    try:
+        uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    finally:
+        engine.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
