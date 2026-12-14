@@ -1,0 +1,269 @@
+{
+  "label": "anka_v2_sft_v1",
+  "timestamp_utc": "2026-12-14T05:54:55Z",
+  "device": "cuda",
+  "model": {
+    "checkpoint": "data/anka_v2/anka_v2_sft_v1_best.pt",
+    "sha256_prefix": "c47c95405bb6e365",
+    "lora_path": null,
+    "config": {
+      "vocab_size": 33114,
+      "n_layer": 12,
+      "n_head": 12,
+      "n_embd": 768,
+      "d_ff": 2048,
+      "block_size": 512,
+      "dropout": 0.0,
+      "rope_theta": 10000.0,
+      "rms_norm_eps": 1e-06,
+      "tie_weights": true
+    },
+    "params": {
+      "total_unique": 110385408,
+      "embedding": 25431552,
+      "transformer_body": 84953856
+    },
+    "ckpt_meta": {
+      "stage": "anka_v2_sft",
+      "step": 2000,
+      "init_from": "data/anka_v2/anka_v2_1b_best.pt",
+      "sft_dir": "data/anka_v2/sft_v1",
+      "replay_ratio": 0.15,
+      "val_sft_ce": 1.7094347283244133,
+      "val_lm_ppl": 7.005983317873801,
+      "init_meta": {
+        "step": 30500,
+        "val_ce": 1.8684836347897849,
+        "val_ppl": 6.478465228060067
+      }
+    },
+    "lora_meta": null
+  },
+  "val_lm": {
+    "val_ce": 1.9406,
+    "val_ppl": 6.9629
+  },
+  "induction_standard": {
+    "digit_repeat_exact": false,
+    "digit_gen_tokens": [
+      ".",
+      "7",
+      "4",
+      "9",
+      "2",
+      "7"
+    ],
+    "sentence_repeat_ok": false,
+    "sentence_gen_text": "açtı ve pencereyi açtı.",
+    "belge_4gram_overlap": 0.7059
+  },
+  "digit_probes": {
+    "dot_sep_exact": true,
+    "dot_sep_gen": [
+      "9",
+      "2",
+      "<EOS>"
+    ],
+    "dot_long_exact": true,
+    "dot_long_gen": [
+      "1",
+      "6",
+      "5",
+      "<EOS>"
+    ],
+    "plain_exact": false,
+    "plain_gen": [
+      ".",
+      "7",
+      "4",
+      "9",
+      "2",
+      "7",
+      "4",
+      "<EOS>"
+    ]
+  },
+  "belge_quote_suite": {
+    "mean_pretrain_4gram_overlap": 0.8311,
+    "mean_sft_4gram_overlap": 0.8978,
+    "mean_sft_fact_hit_rate": 0.6,
+    "pretrain_probes": [
+      {
+        "id": "vg1_4857_m17_ihbar",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.9111,
+        "unk_ratio": 0.0,
+        "gen_text": ") madde 17: belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş"
+      },
+      {
+        "id": "vg1_4857_m63_calisma",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.9111,
+        "unk_ratio": 0.0,
+        "gen_text": ") madde 63: genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde"
+      },
+      {
+        "id": "kvkk_6698_m13_basvuru",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.9111,
+        "unk_ratio": 0.0,
+        "gen_text": "Sayı: 6698) madde 13: veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücret"
+      },
+      {
+        "id": "tmk_4721_m49_tuzel",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.5556,
+        "unk_ratio": 0.0,
+        "gen_text": "9) madde 49: tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, ( kaynak: madde 49). ( kaynak: madde 49). ( kaynak: madde"
+      },
+      {
+        "id": "ansiklopedi_fotosentez",
+        "domain": "bilim",
+        "token_4gram_overlap": 0.8667,
+        "unk_ratio": 0.0,
+        "gen_text": "Bakterilerin güneş ışığı enerjisi kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. fotosentez, yeşil bitkilerin ve bazı bakterilerin"
+      }
+    ],
+    "sft_probes": [
+      {
+        "id": "vg1_4857_m17_ihbar",
+        "domain": "hukuk",
+        "question": "İş sözleşmesi feshinde ihbar süresi nedir?",
+        "token_4gram_overlap": 0.9111,
+        "doc_word_precision": 0.9524,
+        "fact_hits": [],
+        "fact_hit_rate": 0.0,
+        "unk_ratio": 0.0,
+        "gen_text": "İş Kanunu ( sayı: 4857) madde 17: belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri"
+      },
+      {
+        "id": "vg1_4857_m63_calisma",
+        "domain": "hukuk",
+        "question": "4857 sayılı kanunda haftalık normal çalışma süresi kaç saattir?",
+        "token_4gram_overlap": 0.9111,
+        "doc_word_precision": 1.0,
+        "fact_hits": [
+          "kırk beş saat",
+          "madde 63"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "İş Kanunu ( sayı: 4857) madde 63: genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre,"
+      },
+      {
+        "id": "kvkk_6698_m13_basvuru",
+        "domain": "hukuk",
+        "question": "Veri sorumlusu başvuruları en geç kaç gün içinde sonuçlandırır?",
+        "token_4gram_overlap": 0.8889,
+        "doc_word_precision": 0.9444,
+        "fact_hits": [],
+        "fact_hit_rate": 0.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Kişisel verilerin korunması Kanunu ( sayı: 6698) madde 13 uyarınca: madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin"
+      },
+      {
+        "id": "tmk_4721_m49_tuzel",
+        "domain": "hukuk",
+        "question": "Tüzel kişiler fiil ehliyetini nasıl kazanır?",
+        "token_4gram_overlap": 0.8444,
+        "doc_word_precision": 0.9545,
+        "fact_hits": [
+          "gerekli organ",
+          "fiil ehliyet"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Türk medeni Kanunu ( sayı: 4721) madde 49: tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( kaynak:"
+      },
+      {
+        "id": "ansiklopedi_fotosentez",
+        "domain": "bilim",
+        "question": "Fotosentez bitki hücrelerinin hangi organelinde gerçekleşir ve ne üretir?",
+        "token_4gram_overlap": 0.9333,
+        "doc_word_precision": 0.963,
+        "fact_hits": [
+          "kloroplast",
+          "oksijen"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Fotosentez, yeşil bitkilerin ve bazı bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir ( kaynak:"
+      }
+    ]
+  },
+  "qualitative": {
+    "spam_hits": 0,
+    "mean_unk_ratio": 0.0,
+    "mean_sampled_unique_4gram_ratio": 0.9259,
+    "samples": [
+      {
+        "id": "tarih",
+        "prompt": "Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde",
+        "greedy": "Türkiye'nin işgalini tanıdı. türkiye, Türkiye'nin",
+        "sampled_t07": "İmzalanan Türkiye'nin uluslararası antlaşmalara ve Kırım'ın parçalanmasına karşı koyan bir yasayı kabul etti.",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "hukuk",
+        "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
+        "greedy": "CASE_GEN haklı nedenlerle fesih hakkı saklıdır. işçinin haklı nedenle fesih hakkı saklıdır. işçinin haklı nedenle fesih",
+        "sampled_t07": ", işçinin ücretine ilişkin her türlü tazminat için ayırıcıyla, işçinin ödeme gücüne bağlı olarak, işçinin yapacağı her",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "bilim",
+        "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
+        "greedy": "Dönerler. Güneş'in çevresinde dönerler. Güneş'in çevresinde dönerler. Güneş'in çevresinde dönerler. Güneş'in çevresinde dönerler. Güneş'in çevresinde dönerler.",
+        "sampled_t07": "Hareket eten gezegenlerdir. Güneş'in çevresinde yörüngeler yapan Güneş'in yörüngeleri, Dünya'nın manyetik alanı tarafından parçalanmış ve Güneş'ten gelen manyetik alan tarafından bir manyetik alan tarafından kesilmiştir.",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "cografya",
+        "prompt": "Anadolu yarımadası tarih boyunca pek çok uygarlığa",
+        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki en eski uygarlıklardan biri, Artemis tapınağıdır. Artemis tapınağı,",
+        "sampled_t07": "Ev sahipliği yapmıştır. Pelasgiller, Hititler, Hititler, Hititler, Babilliler, Hititler, Hititler, Hititler",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.8,
+        "spam_detected": false
+      },
+      {
+        "id": "ekonomi",
+        "prompt": "Enflasyon oranının yükselmesi halinde tüketicilerin alım gücü",
+        "greedy": "Düşer. Tüketici fiyatlarındaki artış, tüketici fiyatlarındaki artışa bağlı olarak enflasyonun yükselmesine neden olabilir.",
+        "sampled_t07": "Düşer. bu nedenle, enflasyon farkı fiyat bazlı bir piyasanın oluşmasına yardımcı olabilir. enflasyon, fiyatların yükselmesiyle tüketici fiyatı üzerinde etkisi olan",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "edebiyat",
+        "prompt": "Sabahın erken saatlerinde denizin kıyısında yürürken",
+        "greedy": ", bir grup insan, Kaliforniya'daki California",
+        "sampled_t07": ", sabahın erken saatlerinde denizin kıyısındaki evlerin etrafında yürüdüm. denizin kıyısındaki evler sabahın erken saatlerinde evlerin etrafında toplanmaya başladı",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.7556,
+        "spam_detected": false
+      }
+    ]
+  },
+  "gates": {
+    "k1_ppl_threshold": 11.0,
+    "k1_pass": true,
+    "k2_overlap_threshold": 0.6,
+    "k2_pass": true,
+    "k3_pass": true,
+    "overall_verdict": "GEÇTİ (FAZ 4 SFT'YE HAZIR)"
+  }
+}

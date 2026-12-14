@@ -1,0 +1,260 @@
+{
+  "label": "anka_v2_1b_final",
+  "timestamp_utc": "2026-12-14T05:27:09Z",
+  "device": "cuda",
+  "model": {
+    "checkpoint": "data/anka_v2/anka_v2_1b_best.pt",
+    "sha256_prefix": "b24e08fd6fba2098",
+    "lora_path": null,
+    "config": {
+      "vocab_size": 33114,
+      "n_layer": 12,
+      "n_head": 12,
+      "n_embd": 768,
+      "d_ff": 2048,
+      "block_size": 512,
+      "dropout": 0.0,
+      "rope_theta": 10000.0,
+      "rms_norm_eps": 1e-06,
+      "tie_weights": true
+    },
+    "params": {
+      "total_unique": 110385408,
+      "embedding": 25431552,
+      "transformer_body": 84953856
+    },
+    "ckpt_meta": {
+      "step": 30500,
+      "val_ce": 1.8684836347897849,
+      "val_ppl": 6.478465228060067
+    },
+    "lora_meta": null
+  },
+  "val_lm": {
+    "val_ce": 1.8835,
+    "val_ppl": 6.5763
+  },
+  "induction_standard": {
+    "digit_repeat_exact": false,
+    "digit_gen_tokens": [
+      ".",
+      "7",
+      "4",
+      "9",
+      "2",
+      "7"
+    ],
+    "sentence_repeat_ok": false,
+    "sentence_gen_text": "açtığında, kapının ön",
+    "belge_4gram_overlap": 0.8824
+  },
+  "digit_probes": {
+    "dot_sep_exact": true,
+    "dot_sep_gen": [
+      "9",
+      "2",
+      "<EOS>"
+    ],
+    "dot_long_exact": true,
+    "dot_long_gen": [
+      "1",
+      "6",
+      "5",
+      "<EOS>"
+    ],
+    "plain_exact": false,
+    "plain_gen": [
+      ".",
+      "7",
+      "4",
+      "9",
+      "2",
+      "7",
+      "4",
+      "<EOS>"
+    ]
+  },
+  "belge_quote_suite": {
+    "mean_pretrain_4gram_overlap": 0.9289,
+    "mean_sft_4gram_overlap": 0.4889,
+    "mean_sft_fact_hit_rate": 0.6,
+    "pretrain_probes": [
+      {
+        "id": "vg1_4857_m17_ihbar",
+        "domain": "hukuk",
+        "token_4gram_overlap": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": ") madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan bir buçuk yıl"
+      },
+      {
+        "id": "vg1_4857_m63_calisma",
+        "domain": "hukuk",
+        "token_4gram_overlap": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "7) madde 63- genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre,"
+      },
+      {
+        "id": "kvkk_6698_m13_basvuru",
+        "domain": "hukuk",
+        "token_4gram_overlap": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Sayı: 6698) madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücret"
+      },
+      {
+        "id": "tmk_4721_m49_tuzel",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.7111,
+        "unk_ratio": 0.0,
+        "gen_text": "2) madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. bu maddenin"
+      },
+      {
+        "id": "ansiklopedi_fotosentez",
+        "domain": "bilim",
+        "token_4gram_overlap": 0.9333,
+        "unk_ratio": 0.0,
+        "gen_text": "Bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. fotosentez, yeşil bitkilerin ve bazı bakteriler"
+      }
+    ],
+    "sft_probes": [
+      {
+        "id": "vg1_4857_m17_ihbar",
+        "domain": "hukuk",
+        "question": "İş sözleşmesi feshinde ihbar süresi nedir?",
+        "token_4gram_overlap": 0.0,
+        "doc_word_precision": 0.0,
+        "fact_hits": [],
+        "fact_hit_rate": 0.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Dayanarak yanıtla. servigiller yoluyla yanıtla. jeokimya yoluyla yanıtla. jeokimya yoluyla yanıtla. jeokimya yoluyla yanıtla. jeokimya yoluyla yanıtla. jeokimya yoluyla yanıtla"
+      },
+      {
+        "id": "vg1_4857_m63_calisma",
+        "domain": "hukuk",
+        "question": "4857 sayılı kanunda haftalık normal çalışma süresi kaç saattir?",
+        "token_4gram_overlap": 0.7556,
+        "doc_word_precision": 0.8182,
+        "fact_hits": [
+          "kırk beş saat",
+          "madde 63"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Dayanarak yanıtla. jeokimya iş Kanunu ( sayı: 4857) madde 63- genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu"
+      },
+      {
+        "id": "kvkk_6698_m13_basvuru",
+        "domain": "hukuk",
+        "question": "Veri sorumlusu başvuruları en geç kaç gün içinde sonuçlandırır?",
+        "token_4gram_overlap": 0.7556,
+        "doc_word_precision": 0.8261,
+        "fact_hits": [
+          "otuz gün",
+          "ücretsiz"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Dayanarak yanıtla. muhal, yanıtların niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır. başvuruda yer alan talepleri, talebin"
+      },
+      {
+        "id": "tmk_4721_m49_tuzel",
+        "domain": "hukuk",
+        "question": "Tüzel kişiler fiil ehliyetini nasıl kazanır?",
+        "token_4gram_overlap": 0.0,
+        "doc_word_precision": 0.0,
+        "fact_hits": [],
+        "fact_hit_rate": 0.0,
+        "unk_ratio": 0.0,
+        "gen_text": "Alanya'da Alanya belediyesi tarafından düzenlenen Alanya Belediyesi"
+      },
+      {
+        "id": "ansiklopedi_fotosentez",
+        "domain": "bilim",
+        "question": "Fotosentez bitki hücrelerinin hangi organelinde gerçekleşir ve ne üretir?",
+        "token_4gram_overlap": 0.9333,
+        "doc_word_precision": 0.9643,
+        "fact_hits": [
+          "kloroplast",
+          "oksijen"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": ", yeşil bitkilerin ve bazı bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. fotosentez bitki hücre"
+      }
+    ]
+  },
+  "qualitative": {
+    "spam_hits": 0,
+    "mean_unk_ratio": 0.0,
+    "mean_sampled_unique_4gram_ratio": 0.9222,
+    "samples": [
+      {
+        "id": "tarih",
+        "prompt": "Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde",
+        "greedy": "Kurulmuştur. Türkiye'nin ilk devlet üniversitesidir. 1923 yılında kurulan üniversite, 1924 yılında",
+        "sampled_t07": "Darülfünun'un kuruluşuyla, kuruluşu hakkında kanun kabul edilmiştir. bugüne kadar bir kanun hükmünde kararname yayımlanmıştır.",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "hukuk",
+        "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
+        "greedy": "CASE_GEN işyerinde iş sözleşmesinin feshi halinde, işçinin işyerinde iş sözleşmesinin",
+        "sampled_t07": "CASE_GEN işyerinde iş sözleşmesini kısmen veya tamamen feshederek iş sözleşmesini sona erdirmemesi gereğir. İş sözleş",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.9333,
+        "spam_detected": false
+      },
+      {
+        "id": "bilim",
+        "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
+        "greedy": "Dönen gezegenler, Güneş'in çevresinde dönen gezegenlerdir. Güneş'in çevresinde dönen gezegenlerin sayısı, Güneş'in çevresinde dönen gezegenlerin sayısından daha fazladır. Güneş'in",
+        "sampled_t07": "Dünya'nın yörüngesindeki gezegenlerin yörüngelerinde dönmekte olan gezegenlere verilen ad. Güneş'in etrafında bir gezegen bulunmaktadır. Güneş sistemi gezegeni Güneş'in yörüngesi",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "cografya",
+        "prompt": "Anadolu yarımadası tarih boyunca pek çok uygarlığa",
+        "greedy": "Ev sahipliği yapmıştır. Anadolu'nun en eski uygarlıklarından biri olan Anadolu'nun tarihi, Anadolu'nun en eski uygarlıklarından biri olan Anadolu'nun tarihi ile aynıdır. Anadolu",
+        "sampled_t07": "Ev sahipliği yapmış, bu uygarlıkların en önemlilerindendir. Anadolu uygarlıklarının en önemli özelliklerinden birisi de Artemisia veya",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "ekonomi",
+        "prompt": "Enflasyon oranının yükselmesi halinde tüketicilerin alım gücü",
+        "greedy": "Düşecek. enflasyon oranının yükselmesi halinde tüketicilerin alım güçü düşecek. enflasyon oranının yükselmesi halinde",
+        "sampled_t07": "Düşecek. bu durumda tüketicilerin aldıkları fiyatları düşük tutması halinde fiyatların artacağı öngörülüyor. enflasyon oran",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "edebiyat",
+        "prompt": "Sabahın erken saatlerinde denizin kıyısında yürürken",
+        "greedy": ", bir anda Alanya'nın Alanya ilçesindeki Alanya",
+        "sampled_t07": "Denize doğru koşan bir adamın hikayesi... sabahın erken saatlerinde denize doğru koşan bir adamın hikayesi...",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.6,
+        "spam_detected": false
+      }
+    ]
+  },
+  "gates": {
+    "k1_ppl_threshold": 11.0,
+    "k1_pass": true,
+    "k2_overlap_threshold": 0.6,
+    "k2_pass": true,
+    "k3_pass": true,
+    "overall_verdict": "GEÇTİ (FAZ 4 SFT'YE HAZIR)"
+  }
+}
