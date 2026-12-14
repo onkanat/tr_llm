@@ -1,0 +1,292 @@
+{
+  "health": {
+    "status": "ok",
+    "arch": "anka_v2",
+    "started_utc": "2026-12-14T08:06:18Z",
+    "checkpoint": "data/anka_v2/anka_v2_sft_v2_best.pt",
+    "device": "cuda",
+    "vram_allocated_mb": 433.1,
+    "adapters": [
+      "bahcivan",
+      "legal",
+      "marangoz"
+    ],
+    "active_adapter": "base",
+    "rag_collections": [
+      "kanun_madde_sem",
+      "marangoz_sem",
+      "bahcivan_sem",
+      "genel_sem"
+    ],
+    "semantic_rag": true
+  },
+  "results": [
+    {
+      "query": "4857 sayılı İş Kanunu Madde 17'ye göre ihbar süreleri nedir?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "legal",
+      "response_text": "İş Kanunu madde 17 uyarınca: madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; a) işi altı aydan az sürmüş işçi için, bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, b) işi dört aydan fazla sürmüş işçi için,.",
+      "generated_tokens": 87,
+      "prompt_tokens": 392,
+      "unk_ratio": 0.0,
+      "latency_sec": 4.376,
+      "tokens_per_sec": 19.9,
+      "rag_used": true,
+      "rag_collection": "kanun_madde_sem",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "İş Kanunu (Sayı: 4857) Madde 17 - Belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gerekir. İş sözleşmeleri; a) İşi altı aydan az sürmüş olan işçi için, bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, b) İşi altı aydan birbuçuk",
+      "grounding_4gram_overlap": 0.8272,
+      "route": {
+        "adapter": "legal",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 12.5,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "legal": [
+            "kanun",
+            "madde",
+            "ihbar",
+            "iş kanun",
+            "4857"
+          ]
+        },
+        "rag_collection": "kanun_madde_sem"
+      },
+      "id": "legal_4857_ihbar"
+    },
+    {
+      "query": "6698 sayılı KVKK uyarınca veri sorumlusuna başvuru kaç günde sonuçlanır?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "legal",
+      "response_text": "6698 sayılı kişisel verilerin korunması Kanunu madde 13 uyarınca: madde 13- ( 1) ilgili kişi, bu kanunun uygulanmasıyla ilgili taleplerini yazılı olarak veya kurulun belirleyeceği diğer yöntemlerle veri sorumlusuna iletir. ( 2) veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır",
+      "generated_tokens": 120,
+      "prompt_tokens": 278,
+      "unk_ratio": 0.0,
+      "latency_sec": 3.246,
+      "tokens_per_sec": 37.0,
+      "rag_used": true,
+      "rag_collection": "kanun_madde_sem",
+      "rag_score": 0.68,
+      "rag_doc_snippet": "Kişisel Verilerin Korunması Kanunu (Sayı: 6698) Madde 13- (1) İlgili kişi, bu Kanunun uygulanmasıyla ilgili taleplerini yazılı olarak veya Kurulun belirleyeceği diğer yöntemlerle veri sorumlusuna iletir. (2) Veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en ",
+      "grounding_4gram_overlap": 0.8879,
+      "route": {
+        "adapter": "legal",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 8.5,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "legal": [
+            "kvkk",
+            "veri sorumlusu",
+            "6698"
+          ]
+        },
+        "rag_collection": "kanun_madde_sem"
+      },
+      "id": "legal_6698_kvkk"
+    },
+    {
+      "query": "4857 sayılı İş Kanunu'na göre haftalık çalışma süresi en çok kaç saattir?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "legal",
+      "response_text": "4857 sayılı İş Kanunu madde 63 uyarınca: madde 63- genel bakımdan çalışma süresi haftada en çok kırkbeş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır. ( kaynak: madde 63).",
+      "generated_tokens": 90,
+      "prompt_tokens": 388,
+      "unk_ratio": 0.0,
+      "latency_sec": 2.604,
+      "tokens_per_sec": 34.6,
+      "rag_used": true,
+      "rag_collection": "kanun_madde_sem",
+      "rag_score": 0.8467,
+      "rag_doc_snippet": "İş Kanunu (Sayı: 4857) Madde 63 - Genel bakımdan çalışma süresi haftada en çok kırkbeş saattir. Aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır. (Ek cümle: 10/9/2014-6552/7 md.; Değişik cümle: 4/4/2015-6645/36 md.) Yer ",
+      "grounding_4gram_overlap": 0.7907,
+      "route": {
+        "adapter": "legal",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 10.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "legal": [
+            "kanun",
+            "çalışma süre",
+            "iş kanun",
+            "4857"
+          ]
+        },
+        "rag_collection": "kanun_madde_sem"
+      },
+      "id": "legal_4857_calisma"
+    },
+    {
+      "query": "Masif ahşap dolap zımpara ve vernik uygulaması nasıl yapılır?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "marangoz",
+      "response_text": "Teknik çözüm: dolgu verniği uygulamasında ahşabın açık gözeneklerini doldurarak son kat cila için cam gibi pürüzsüz ve homojen bir alt zemin hazırlayan astar verniktir.",
+      "generated_tokens": 36,
+      "prompt_tokens": 84,
+      "unk_ratio": 0.0,
+      "latency_sec": 1.755,
+      "tokens_per_sec": 20.5,
+      "rag_used": true,
+      "rag_collection": "marangoz_sem",
+      "rag_score": 0.5667,
+      "rag_doc_snippet": "Masif mobilya standartlarına göre açıkla: Ahşabın son kat yüzeyinde dolgu verniği nasıl tatbik edilmelidir? — Teknik Çözüm: Dolgu verniği uygulamasında ahşabın açık gözeneklerini doldurarak son kat cila için cam gibi pürüzsüz ve homojen bir alt zemin hazırlayan astar verniktir.",
+      "grounding_4gram_overlap": 1.0,
+      "route": {
+        "adapter": "marangoz",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 11.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "marangoz": [
+            "ahşap",
+            "zımpara",
+            "vernik",
+            "dolap",
+            "masif"
+          ]
+        },
+        "rag_collection": "marangoz_sem"
+      },
+      "id": "marangoz_vernik"
+    },
+    {
+      "query": "Gül budama ne zaman ve nasıl yapılır?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "bahcivan",
+      "response_text": "Gül çalılarının büyük budaması, ilkbaharda gözler kabarırken, türkiye koşullarında genelde mart ayında yapılır. çiçeklenme bittikten sonra, solmuş çiçeklerin iki yaprak altından kırpılması, ikinci çiçeklenmeyi destekler. sonbaharda yapılan sert budama, genç sürgünleri dona karşı kırılgan hale getirir.",
+      "generated_tokens": 92,
+      "prompt_tokens": 130,
+      "unk_ratio": 0.0,
+      "latency_sec": 2.462,
+      "tokens_per_sec": 37.4,
+      "rag_used": true,
+      "rag_collection": "bahcivan_sem",
+      "rag_score": 0.8333,
+      "rag_doc_snippet": "Gül çalıları ne zaman budanır? — Gül çalılarının büyük budaması, ilkbaharda gözler kabarırken, Türkiye koşullarında genelde mart ayında yapılır. Çiçeklenme bittikten sonra, solmuş çiçeklerin iki yaprak altından kırpılması, ikinci çiçeklenmeyi destekler. Sonbaharda yapılan sert bu",
+      "grounding_4gram_overlap": 1.0,
+      "route": {
+        "adapter": "bahcivan",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 6.5
+        },
+        "matched_terms": {
+          "bahcivan": [
+            "budama",
+            "buda",
+            "gül"
+          ]
+        },
+        "rag_collection": "bahcivan_sem"
+      },
+      "id": "bahcivan_gul"
+    },
+    {
+      "query": "Türkiye'nin başkenti neresidir ve hangi bölgededir?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "base",
+      "response_text": "Türkiye'nin başkenti Ankara'dır. Ankara, İç Anadolu Bölgesi'nde yer alır ve 13 ekim 1923 tarihinde başkent ilan edilmiştir.",
+      "generated_tokens": 55,
+      "prompt_tokens": 107,
+      "unk_ratio": 0.0,
+      "latency_sec": 1.499,
+      "tokens_per_sec": 36.7,
+      "rag_used": true,
+      "rag_collection": "genel_sem",
+      "rag_score": 0.8333,
+      "rag_doc_snippet": "Türkiye'nin başkenti neresidir? — Türkiye'nin başkenti Ankara'dır. Ankara, İç Anadolu Bölgesi'nde yer alır ve 13 Ekim 1923 tarihinde başkent ilan edilmiştir.",
+      "grounding_4gram_overlap": 1.0,
+      "route": {
+        "adapter": "base",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {},
+        "rag_collection": "genel_sem"
+      },
+      "id": "base_baskent"
+    },
+    {
+      "query": "Fotosentez kısaca nedir?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "base",
+      "response_text": "Fotosentez, yeşil bitkilerin, alglerin ve bazı bakterilerin güneş ışığını kullanarak su ve karbondioksitten besin ( glikoz) ile oksijen üretme sürecidir.",
+      "generated_tokens": 35,
+      "prompt_tokens": 58,
+      "unk_ratio": 0.0,
+      "latency_sec": 0.983,
+      "tokens_per_sec": 35.6,
+      "rag_used": true,
+      "rag_collection": "genel_sem",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "Fotosentez kısaca nedir? — Fotosentez, yeşil bitkilerin, alglerin ve bazı bakterilerin güneş ışığını kullanarak su ve karbondioksitten besin (glikoz) ile oksijen üretme sürecidir.",
+      "grounding_4gram_overlap": 1.0,
+      "route": {
+        "adapter": "base",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {},
+        "rag_collection": "genel_sem"
+      },
+      "id": "base_fotosentez"
+    },
+    {
+      "query": "Merhaba, nasılsın?",
+      "instruction": "Belgeye dayanarak yanıtla.",
+      "adapter": "base",
+      "response_text": "Merhaba, iyiyim teşekkür ederim! size hangi konuda yardımcı olabilirim?",
+      "generated_tokens": 18,
+      "prompt_tokens": 41,
+      "unk_ratio": 0.0,
+      "latency_sec": 0.553,
+      "tokens_per_sec": 32.6,
+      "rag_used": true,
+      "rag_collection": "genel_sem",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "Merhaba, nasılsın? — Merhaba, iyiyim teşekkür ederim! Size hangi konuda yardımcı olabilirim?",
+      "grounding_4gram_overlap": 1.0,
+      "route": {
+        "adapter": "base",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {},
+        "rag_collection": "genel_sem"
+      },
+      "id": "base_selam"
+    }
+  ]
+}
