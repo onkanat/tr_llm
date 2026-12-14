@@ -178,9 +178,10 @@ class AnkaV2Engine:
         if not self._memories:
             return []
         ids = self.tokenizer.encode(query)
-        tags = " ".join(self.vocab.decode(i) for i in ids if i not in (0, 1, 2, 3))
-        dense_q = generate_kristal_vector(tags)
-        sparse_q = generate_sparse_vector(tags)
+        clean_ids = [i for i in ids if i not in (0, 1, 2, 3)]
+        tags = " ".join(self.vocab.decode(i) for i in clean_ids)
+        dense_q = generate_kristal_vector(clean_ids, tags)
+        sparse_q = generate_sparse_vector(clean_ids, tags)
 
         target_cols = (
             [c for c in collections if c in self._memories]
