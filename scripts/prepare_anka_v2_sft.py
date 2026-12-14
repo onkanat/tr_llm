@@ -339,7 +339,7 @@ def _worker_init(vocab_path: str, roots_path: str, block_size: int) -> None:
 
     def cached_compile(word: str) -> Any:
         if len(word) > 36:
-            return []
+            return {"status": "OOV", "token_vector": []}
         hit = cache.get(word)
         if hit is not None:
             return hit

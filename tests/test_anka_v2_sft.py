@@ -193,7 +193,7 @@ def test_sft_prep_train_lora_and_eval_smoke(tmp_path: Path) -> None:
         },
         {
             "instruction": "Soruyu kısaca yanıtla.",
-            "input": "Suyun kaynama noktası kaç derecedir?",
+            "input": "Suyun kaynama noktası kaç derecedir? uzunuzunbirbelirtecdizgisiotuzaltikarakterdenuzun",
             "output": "Normal basınçta su yüz derecede kaynar.",
         },
         {
