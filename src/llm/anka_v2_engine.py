@@ -32,6 +32,7 @@ from src.llm.anka_v2_lora import (
 from src.llm.prompt_contract import render_prompt
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
 from src.rag.embedding import generate_kristal_vector, generate_sparse_vector
+from src.rag.semantic_embedding import SemanticEmbedder
 from src.rag.vector_memory import VectorMemory
 
 DEFAULT_RAG_COLLECTIONS: Tuple[str, ...] = (
@@ -60,6 +61,8 @@ class AnkaV2Engine:
         qdrant_url: Optional[str] = None,
         rag_collections: Sequence[str] = DEFAULT_RAG_COLLECTIONS,
         qdrant_timeout: float = 3.0,
+        semantic_model: Optional[str] = None,
+        semantic_device: Optional[str] = None,
     ) -> None:
         if device == "auto":
             if torch.cuda.is_available():
@@ -80,7 +83,18 @@ class AnkaV2Engine:
         self.tokenizer = KristalTokenizer(
             self.compiler, self.vocab, literal_entity_mode=True, zero_oov_lower=True
         )
+        self._rag_tokenizer = KristalTokenizer(
+            self.compiler, self.vocab, literal_entity_mode=False, zero_oov_lower=False
+        )
         self.decompiler = MorphemeDecompiler(self.compiler, vocab=self.vocab)
+        self._semantic_embedder: Optional[SemanticEmbedder] = (
+            SemanticEmbedder(
+                model_name=semantic_model,
+                device=semantic_device or str(self.device),
+            )
+            if semantic_model
+            else None
+        )
 
         self.model, self.ckpt_meta = AnkaV2Model.load_checkpoint(
             checkpoint_path, device=self.device
@@ -174,13 +188,16 @@ class AnkaV2Engine:
         top_k: int = 3,
         collections: Optional[Sequence[str]] = None,
     ) -> List[Dict[str, Any]]:
-        """Canlı Qdrant koleksiyonlarında morfem-hibrit (dense+sparse RRF) arama yapar."""
+        """Canlı Qdrant koleksiyonlarında semantik/morfem-hibrit (dense+sparse RRF) arama yapar."""
         if not self._memories:
             return []
-        ids = self.tokenizer.encode(query)
+        ids = self._rag_tokenizer.encode(query)
         clean_ids = [i for i in ids if i not in (0, 1, 2, 3)]
         tags = " ".join(self.vocab.decode(i) for i in clean_ids)
-        dense_q = generate_kristal_vector(clean_ids, tags)
+        if self._semantic_embedder is not None:
+            dense_q = self._semantic_embedder.encode_query(query)
+        else:
+            dense_q = generate_kristal_vector(clean_ids, tags)
         sparse_q = generate_sparse_vector(clean_ids, tags)
 
         target_cols = (

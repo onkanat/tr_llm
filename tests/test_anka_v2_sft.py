@@ -446,3 +446,22 @@ def test_anka_v2_engine_hotswap_lora_and_manual_rag(tmp_path: Path) -> None:
     eng.close()
 
 
+@pytest.mark.skipif(
+    not (REPO_ROOT / "data" / "legal_korpus").is_dir(),
+    reason="data/legal_korpus yok",
+)
+def test_parse_legal_articles_covers_4857_and_6698() -> None:
+    from scripts.index_semantic_qdrant import parse_legal_articles
+
+    docs = parse_legal_articles(str(REPO_ROOT / "data" / "legal_korpus"))
+    assert len(docs) >= 3500
+    law_nos = {d["law_no"] for d in docs}
+    assert "4857" in law_nos
+    assert "6698" in law_nos
+    m17 = [d for d in docs if d["law_no"] == "4857" and d["madde"].lower() == "madde 17"]
+    m63 = [d for d in docs if d["law_no"] == "4857" and d["madde"].lower() == "madde 63"]
+    assert m17 and "iki hafta" in m17[0]["text"].lower()
+    assert m63 and ("kırkbeş" in m63[0]["text"].lower() or "kırk beş" in m63[0]["text"].lower())
+
+
+

@@ -44,6 +44,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--roots", default="data/lexicon/roots.tsv")
     p.add_argument("--device", default="auto")
     p.add_argument("--qdrant-url", default=os.environ.get("QDRANT_URL", None))
+    p.add_argument(
+        "--rag-collections",
+        default=None,
+        help="Virgülle ayrılmış Qdrant koleksiyon adları (örn. kanun_madde_sem)",
+    )
+    p.add_argument(
+        "--semantic-model",
+        default=None,
+        help="Opsiyonel semantik embedding modeli (örn. intfloat/multilingual-e5-base)",
+    )
+    p.add_argument("--semantic-device", default=None, help="Semantik embedder cihazı (vars: model cihazı)")
     p.add_argument("--adapter", action="append", default=[], help="LoRA adaptör kaydı: ad=yol.pt")
     p.add_argument("--use-adapter", default=None, help="Başlangıçta etkinleştirilecek adaptör adı")
     p.add_argument("--rag", action="store_true", help="Qdrant RAG aramasını etkinleştir")
@@ -57,13 +68,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--top-k", type=int, default=40)
     args = p.parse_args(argv)
 
-    engine = AnkaV2Engine(
+    rag_cols = (
+        tuple(c.strip() for c in args.rag_collections.split(",") if c.strip())
+        if args.rag_collections
+        else None
+    )
+    engine_kwargs = dict(
         checkpoint_path=args.checkpoint,
         vocab_path=args.vocab,
         roots_path=args.roots,
         device=args.device,
         qdrant_url=args.qdrant_url,
+        semantic_model=args.semantic_model,
+        semantic_device=args.semantic_device,
     )
+    if rag_cols is not None:
+        engine_kwargs["rag_collections"] = rag_cols
+    engine = AnkaV2Engine(**engine_kwargs)
     for name, path in _parse_adapters(args.adapter).items():
         if os.path.exists(path):
             engine.register_adapter(name, path)
