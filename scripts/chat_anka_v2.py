@@ -39,7 +39,7 @@ def _parse_adapters(specs: Sequence[str]) -> Dict[str, str]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Anka v2 çıkarım, canlı Qdrant RAG ve VG-1 CLI")
-    p.add_argument("--checkpoint", default="data/anka_v2/anka_v2_sft_v1_best.pt")
+    p.add_argument("--checkpoint", default="data/anka_v2/anka_v2_sft_v2_best.pt")
     p.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json")
     p.add_argument("--roots", default="data/lexicon/roots.tsv")
     p.add_argument("--device", default="auto")

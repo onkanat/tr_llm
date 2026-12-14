@@ -187,7 +187,7 @@ loadHealth();
 
 def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
     """Verilen AnkaV2Engine örneği üzerine thread-safe FastAPI gateway kurar."""
-    app = FastAPI(title="Anka v2 Multi-Expert RAG Gateway", version="2.0.0")
+    app = FastAPI(title="Anka v2 Multi-Expert RAG Gateway", version="2.1.0")
     infer_lock = threading.Lock()
     started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 

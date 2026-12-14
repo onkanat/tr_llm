@@ -4,6 +4,33 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanır ve bu proje [Semantic Versioning (SemVer)](https://semver.org/spec/v2.0.0.html) ilkelerini benimser.
 
+## [2.1.0] - 2026-12-14
+
+### Eklendi (Added)
+- **Anka v2 Tur 2 — Tekrar Koruması, 4 Alanlı Semantik RAG, Hedefli SFT v2 ve Gateway v2.1 (Canlı `.107:8088`):**
+  - **Üretim Tekrar Koruması (`src/llm/anka_v2.py`, `src/llm/anka_v2_engine.py`, `src/gateway/anka_v2_server.py`):** `AnkaV2Model.generate()` içine yalnızca üretilen kuyruğa uygulanan (`<BELGE>` prompt kopyasını cezalandırmayan) `repetition_penalty` (vars. `1.0`) ve `no_repeat_ngram_size` (vars. `0`) eklendi; RAG modunda yumuşak (`1.06`, `6-gram`), açık üretimde sıkı (`1.15`, `4-gram`) koruma ile marangoz `cila saati...` tekrar döngüleri tamamen giderildi.
+  - **3 Yeni Semantik+Morfem Hibrit Qdrant Koleksiyonu (`scripts/index_semantic_qdrant.py --mode jsonl`, `192.168.1.22:6333`):** Donmuş v1 koleksiyonlarına dokunulmadan `marangoz_sem` (**4.349** kart), `bahcivan_sem` (**2.202** kart) ve `genel_sem` (**3.500** kart) `intfloat/multilingual-e5-base` (768-d) + Türkçe morfolojik IDF seyrek vektörle indekslendi (`kanun_madde_sem` 4.373 maddeyle toplam **14.424** hibrit kart).
+  - **Deterministik Kanun/Madde Metadata Eşleştirmesi (`src/llm/anka_v2_engine.py`):** `extract_statutory_ref()` ile sorgudaki açık kanun ve madde numaraları (`4857`, `6698`, `Madde 17`, `m.13` vb.) Qdrant `kanun_madde_sem` payload filtresiyle doğrudan çekilip skorlanır; rakam token gürültüsüyle yanlış kanun gelmesi kapatıldı.
+  - **Küratörlü Türkçe Genel Bilgi + Sayısal-Sadakat SFT v2 (`data/pedagogy/tr_genel_bilgi_v1.jsonl`, `scripts/prepare_anka_v2_sft.py`, `scripts/run_anka_v2_round2_sft_v2.sh`):** 114 doğrulanmış Türkçe genel bilgi/RAG örneği, `bahcivan_arena.jsonl` `soru/cevap` şema desteği, çift `Teknik Çözüm:` ön-ek temizliği, `(Sayı: NNNN)` bent-birebir kanun alıntı üreteci (`generate_numeric_fidelity_rag_records`) ve alan kartı RAG üreteci (`generate_domain_rag_cards`) eklendi.
+  - **SFT v2 Cilalama (`data/anka_v2/anka_v2_sft_v2_best.pt`, sha `ec3e7c55…`):** `sft_v1_best`'ten 1.200 adım + %15 1B replay (64.841 train / 1.713 val, `unk=0.0162%`, `leakage=0`, 16,3 dk RTX 2080 Ti) — **3/3 KAPIDAN GEÇTİ**: `val_sft_ce=1.4509 (ppl=4.27)`, `val_lm_ppl=7.0273`, SFT `<BELGE>` olgu isabeti **`0.60 → 0.90`**, standart `<BELGE>` **`0.7059 → 1.0000`**, `digit_dot=True`, `spam=0`. Hüküm: `data/eval/anka_v2_sft_v2_hukum.md`.
+  - **3 Uzman LoRA Adaptörü Yenileme (`r=16, alpha=32`, her biri 9,7 MB, RTX 3050 GPU 0):** `anka_v2_sft_v2_best.pt` üzerinde yeniden eğitilip tamamı **3/3 GEÇTİ** — `legal` (`val_sft_ce=1.1770`, `val_ppl=7.054`), `marangoz` (`val_sft_ce=0.0968`, `val_ppl=7.0608`), `bahcivan` (`val_sft_ce=1.8849`, `val_ppl=7.0843`). Hükümler: `data/eval/anka_v2_lora_{legal,marangoz,bahcivan}_hukum.md`.
+  - **Gateway v2.1 Canlı Doğrulama (`http://192.168.1.107:8088`, `anka-v2-gateway.service`):** GPU 0 (`433,1 MB` VRAM; `strata` GPU 1 ve Docker `vectorfall` kesintisiz), Windows `portproxy 0.0.0.0:8088 -> 172.28.229.65:8088`. Mac'ten 8/8 canlı sorgu doğrulandı (`unk=0.0`, 0 tekrar döngüsü, `4g=0.7907–1.0000`, `20–37 tok/s`): `data/eval/anka_v2_round2_live_verify.json`. TDD: `.107` üzerinde **19/19 passed**.
+
+### Değiştirildi (Changed)
+- `src/gateway/anka_v2_router.py`: `DOMAIN_RAG_COLLECTION` (`legal→kanun_madde_sem`, `marangoz→marangoz_sem`, `bahcivan→bahcivan_sem`, `base→genel_sem`) ve `available_collections` parametresi eklendi.
+- `src/gateway/anka_v2_server.py`: `base → genel_sem` için RRF yoğun+seyrek uyumu gerektiren `min_rag_score=0.58` eşiği eklendi; FastAPI sürümü `2.1.0` yapıldı.
+- `scripts/serve_anka_v2_gateway.py` & `scripts/chat_anka_v2.py`: varsayılan `--checkpoint` `data/anka_v2/anka_v2_sft_v2_best.pt` ve varsayılan `--rag-collections` 4 `_sem` koleksiyonu olarak güncellendi.
+
+## [2.0.0] - 2026-12-14
+
+### Eklendi (Added)
+- **Anka v2 Tur 1 — 110M Weight-Tied Mimari, 1B Türkçe Ön-Eğitim, Faz 4a/4b/4c ve Çok-Uzmanlı Gateway:**
+  - **Çekirdek Mimari (`src/llm/anka_v2.py`):** 12 katmanlı, 768 gizli boyutlu, 12 başlıklı, SwiGLU + RMSNorm + RoPE + KV-cache + **Weight-Tied** (`tok_emb == lm_head`) **110.385.408** tekil parametreli (`84,95M` gövde + `25,43M` embedding) temiz nedensel Türkçe dil modeli; `KristalTokenizer` opt-in `zero_oov_lower=True` (şapkalı harfler dahil UNK ≈ %0).
+  - **1B Token Ön-Eğitim (`data/anka_v2/anka_v2_1b_best.pt`, sha `b24e08fd…`):** 30.500 adım / 8s 35dk (RTX 2080 Ti, FP16 AMP, Kalıp C kopya pencereleri + spam filtresi) — **3/3 KAPIDAN GEÇTİ**: `val_ppl=6.5763` (`<=11.0`), 5-prob `<BELGE>` 4-gram örtüşme **`0.9289`**, Kalıp C rakam kopya `exact=True`, `spam=0`, `unk=0.0`. Hüküm: `data/eval/anka_v2_1b_final_hukum.md`.
+  - **Faz 4a Hedef-Maskeli SFT v1 + %15 1B Replay (`data/anka_v2/anka_v2_sft_v1_best.pt`, sha `c47c9540…`):** 2.000 adım / 26,8 dk (RTX 2080 Ti) — **3/3 GEÇTİ**: `val_sft_ce=2.5734 → 1.7094 (ppl=5.53)`, `val_lm_ppl=6.9629`, SFT `<BELGE>` 4-gram **`0.4889 → 0.8978`**. Hüküm: `data/eval/anka_v2_sft_v1_hukum.md`.
+  - **Faz 4b Sıcak-Değişimli LoRA Altyapısı (`src/llm/anka_v2_lora.py`, `src/llm/anka_v2_engine.py`, `scripts/run_anka_v2_phase4b_lora.sh`):** Tek 110M taban üzerinde bellek kopyalamadan milisaniyede değiştirilen 3 uzman LoRA adaptörü (`legal`, `marangoz`, `bahcivan`, `r=16, alpha=32`, 9,7 MB/adaptör); tümü RTX 3050 (GPU 0) üzerinde `strata`'ya dokunmadan eğitilip 3/3 kapıdan geçti.
+  - **Faz 4c Semantik+Morfolojik Hibrit Qdrant & FastAPI Gateway (`src/rag/semantic_embedding.py`, `src/gateway/anka_v2_router.py`, `src/gateway/anka_v2_server.py`, `scripts/serve_anka_v2_gateway.py`, `scripts/chat_anka_v2.py`):** 4.373 kanun maddesi `kanun_madde_sem` koleksiyonuna indekslendi; canlı VG-1 isabeti yanlış MD5 dokümanlardan tam kanun maddelerine (`4857 m.17`, `KVKK 6698 m.13` 4g=`0.9569`) yükseldi (`data/eval/anka_v2_sft_v1_legal_sem_vg1_live.json`). FastAPI Gateway + Web UI `anka-v2-gateway.service` olarak `.107:8088`'de devreye alındı.
+
 ## [1.28.0] - 2026-11-07
 
 ### Eklendi (Added)

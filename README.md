@@ -1,19 +1,82 @@
-# Kristal–Vektörel Mimarisi (Crystal-Vector Engine v1.12)
+# Kristal–Vektörel Mimarisi (Anka v2.1 — Crystal-Vector Engine)
 
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-blue.svg)](https://python.org)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.11-ee4c2c.svg)](https://pytorch.org)
-[![Tests Passing](https://img.shields.io/badge/Tests-430%2F431%20Passed%20(100%25)-brightgreen.svg)]()
-[![Zero-NEW-ID (UNK %4–11 ölçüldü)](https://img.shields.io/badge/Zero--NEW--ID-UNK%20%254%E2%80%9311%20%C3%B6l%C3%A7%C3%BCld%C3%BC-blueviolet.svg)]()
-[![Self-RAG](https://img.shields.io/badge/RAG-Autonomous%20Vector%20Rover-orange.svg)]()
-[![MoE Routing](https://img.shields.io/badge/MoE-TriModalRouter%20v2%20(5--Classes)-blue.svg)]()
-[![1931 History SFT-DPO](https://img.shields.io/badge/Dataset-1931%20Türk%20Tarihi%20(SFT%2FChat%2FDPO)-red.svg)](https://huggingface.co/datasets/onkanat/turk-tarihi-1931-sft-dpo)
-[![Agent Gateway](https://img.shields.io/badge/Agent-Gateway%20%26%20Arena-purple.svg)]()
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.14%2Bcu126-ee4c2c.svg)](https://pytorch.org)
+[![Anka v2 Tests](https://img.shields.io/badge/Anka%20v2%20Tests-19%2F19%20Passed-brightgreen.svg)]()
+[![Zero-OOV](https://img.shields.io/badge/Zero--OOV-0.00%25%20UNK%20(Canl%C4%B1)-blueviolet.svg)]()
+[![Multi-Expert LoRA](https://img.shields.io/badge/LoRA-Hot--Swap%20(legal%2Fmarangoz%2Fbahcivan)-blue.svg)]()
+[![Semantic+Morpheme RAG](https://img.shields.io/badge/RAG-Qdrant%2014.4K%20Hibrit%20Kart-orange.svg)]()
+[![FastAPI Gateway](https://img.shields.io/badge/Gateway-v2.1%20Live%20(:8088)-purple.svg)]()
 
-> **Türkçe ve sondan eklemeli (agglutinative) diller için geliştirilmiş; istatistiksel alt-kelime (BPE) tokenizasyonunu deterministik morfolojik ontolojiyle değiştiren, parametrik ezber yerine otonom vektörel hafıza navigasyonunu (Self-RAG) hedefleyen, 1931 Maarif Vekaleti Türk Tarihi müfredatıyla zenginleştirilmiş (SFT ➔ Chat ➔ DPO), öğretmen modellerin akıl yürütme (CoT) adımlarını izole bir kasada saklayıp deklaratif belleği arındıran nöro-sembolik dil modeli mimarisi.**
+> **Türkçe ve sondan eklemeli (agglutinative) diller için geliştirilmiş; istatistiksel BPE tokenizasyonunu deterministik morfolojik ontolojiyle değiştiren (`33.114` morfem sözlüğü, `zero_oov_lower=True` ile canlı `%0.00 UNK`), 110.39M parametreli temiz nedensel `AnkaV2Model` üzerinde sıcak-değişimli (hot-swap) 9,7 MB alan LoRA uzmanları ve 4 koleksiyonlu Semantik (E5-768) + Morfolojik (IDF) Hibrit Qdrant RAG kullanan yerel Türkçe yapay zeka mimarisi.**
 
 ---
 
-## 🧭 Temel Mimari Vizyon ve Felsefe
+## 🚀 Anka v2.1 — Güncel Üretim Mimarisi ve İki Tur Ampirik Sonuçları (14 Ara 2026)
+
+### Mimari Akış (Anka v2.1 Multi-Expert + 4-Alan Semantik RAG Gateway)
+
+```mermaid
+flowchart LR
+    Q["Kullanıcı Sorgusu (HTTP / Web UI)"] --> R["Deterministik Alan Yönlendirici\n(src/gateway/anka_v2_router.py)"]
+    R -->|"legal"| C1[("kanun_madde_sem\n4.373 Kanun Maddesi\n+ extract_statutory_ref")]
+    R -->|"marangoz"| C2[("marangoz_sem\n4.349 Ahşap Kartı")]
+    R -->|"bahcivan"| C3[("bahcivan_sem\n2.202 Bitki Kartı")]
+    R -->|"base"| C4[("genel_sem\n3.500 Türkçe Bilgi Kartı\nmin_rag_score=0.58")]
+    C1 & C2 & C3 & C4 -->|"E5-768 Dense + Morfem IDF Sparse RRF"| BELGE["<BELGE> Kanıt Metni </BELGE>\n512-Token Bütçesi"]
+    BELGE --> ENG["AnkaV2Engine (110.39M Weight-Tied)\nSwiGLU + RMSNorm + RoPE + KV-Cache\nHot-Swap LoRA (9.7 MB) + Tekrar Cezası"]
+    ENG --> DECOMP["MorphemeDecompiler\nAkıcı Türkçe Yanıt + 4-gram Sadakat"]
+```
+
+### Çekirdek Model Dökümü (`AnkaV2Model`, `src/llm/anka_v2.py`)
+- **Toplam Tekil Parametre:** **110.385.408** (`84.953.856` 12-katmanlı SwiGLU/RMSNorm/RoPE Transformer gövdesi + `25.431.552` paylaşımlı `tok_emb == lm_head` embedding; `vocab=33.114`, `n_layer=12`, `n_head=12`, `n_embd=768`, `d_ff=2048`, `block_size=512`).
+- **Sıcak-Değişimli LoRA Uzmanları (`src/llm/anka_v2_lora.py`):** `r=16, alpha=32`, 60 hedef doğrusal katman, **2.506.752** eğitilebilir parametre (**9,7 MB**/adaptör); tek 110M taban üzerinde (`433,1 MB` VRAM, RTX 3050 GPU 0) bellek kopyalamadan milisaniyede değiştirilir.
+- **Üretim Tekrar Koruması (`src/llm/anka_v2.py`):** Yalnızca üretilen kuyruğa uygulanan (`<BELGE>` prompt alıntısını cezalandırmayan) `repetition_penalty` + `no_repeat_ngram_size` (RAG: `1.06 / 6-gram`, açık üretim: `1.15 / 4-gram`).
+
+### İki Tur Ampirik Değerlendirme Özeti (İLAN -> HÜKÜM, Tümü 3/3 GEÇTİ)
+
+| Aşama / Checkpoint | Eğitim | `val_sft_ce` (ppl) | `val_lm_ppl` | `<BELGE>` SFT 4g | Olgu İsabeti | `digit_dot` / `spam` | Hüküm Raporu |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Tur 1 — 1B Ön-Eğitim** (`anka_v2_1b_best.pt`) | 30.500 adım (RTX 2080 Ti, 8s 35dk) | — | **6.5763** | 0.4889 (pre: **0.9289**) | 0.60 | `True` / `0` | [`anka_v2_1b_final_hukum.md`](data/eval/anka_v2_1b_final_hukum.md) |
+| **Tur 1 — Faz 4a SFT v1** (`anka_v2_sft_v1_best.pt`) | 2.000 adım + %15 1B replay | 1.7094 (5.53) | **6.9629** | **0.8978** | 0.60 | `True` / `0` | [`anka_v2_sft_v1_hukum.md`](data/eval/anka_v2_sft_v1_hukum.md) |
+| **Tur 2 — SFT v2 Cilalama** (`anka_v2_sft_v2_best.pt`) | 1.200 adım + %15 replay (64.841 ex, `leak=0`) | **1.4509** (4.27) | **7.0273** | **0.8856** (std: **1.00**) | **0.90** | `True` / `0` | [`anka_v2_sft_v2_hukum.md`](data/eval/anka_v2_sft_v2_hukum.md) |
+| **Tur 2 — `lora_legal`** (9,7 MB) | 400 adım (GPU 0, 15.653 ex) | **1.1770** (3.24) | **7.0540** | **0.8856** | — | `True` / `0` | [`anka_v2_lora_legal_hukum.md`](data/eval/anka_v2_lora_legal_hukum.md) |
+| **Tur 2 — `lora_marangoz`** (9,7 MB) | 400 adım (GPU 0, 12.715 ex) | **0.0968** (1.10) | **7.0608** | **0.8269** | — | `True` / `0` | [`anka_v2_lora_marangoz_hukum.md`](data/eval/anka_v2_lora_marangoz_hukum.md) |
+| **Tur 2 — `lora_bahcivan`** (9,7 MB) | 400 adım (GPU 0, 9.242 ex) | **1.8849** (6.59) | **7.0843** | **0.8856** | — | `True` / `0` | [`anka_v2_lora_bahcivan_hukum.md`](data/eval/anka_v2_lora_bahcivan_hukum.md) |
+
+> **Canlı Gateway v2.1 Doğrulaması (Mac → `http://192.168.1.107:8088`, 8/8 sorgu):** `unk=0.0`, 0 tekrar döngüsü, `4g=0.7907–1.0000`, `20–37 tok/s` (`legal`: `4857 m.17` / `4857 m.63` / `6698 m.13`, `marangoz`: dolgu verniği, `bahcivan`: gül budama, `base`: Ankara/İç Anadolu, fotosentez, selamlama). Ham kayıt: [`data/eval/anka_v2_round2_live_verify.json`](data/eval/anka_v2_round2_live_verify.json).
+
+### Hızlı Başlangıç (Anka v2.1 Gateway & CLI)
+
+```bash
+# 1. Çok-uzmanlı FastAPI Gateway + Web UI (varsayılan: sft_v2 + 3 LoRA + 4 _sem Qdrant koleksiyonu)
+python scripts/serve_anka_v2_gateway.py --host 0.0.0.0 --port 8088 --device cuda --semantic-device cpu
+
+# 2. Canlı HTTP sorgusu
+curl -s -X POST http://192.168.1.107:8088/api/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"4857 sayılı İş Kanunu Madde 17 ihbar süreleri nedir?","adapter":"auto","max_new_tokens":120}'
+
+# 3. Etkileşimli CLI veya VG-1 canlı testi
+python scripts/chat_anka_v2.py --interactive --qdrant-url http://192.168.1.22:6333 \
+  --rag-collections kanun_madde_sem,marangoz_sem,bahcivan_sem,genel_sem \
+  --semantic-model intfloat/multilingual-e5-base --rag
+
+# 4. Anka v2 birim testleri (FastAPI dahil 19 test)
+pytest -q tests/test_anka_v2.py tests/test_anka_v2_sft.py tests/test_anka_v2_gateway.py
+```
+
+| HTTP Uç Noktası | Metod | İşlev |
+| :--- | :---: | :--- |
+| `/` | `GET` | Yerleşik Anka v2.1 Web Sohbet Arayüzü |
+| `/health` | `GET` | Aktif checkpoint, VRAM, yüklü LoRA adaptörleri ve bağlı Qdrant `_sem` koleksiyonları |
+| `/api/adapters` | `GET` | Kullanılabilir uzman listesi (`base`, `legal`, `marangoz`, `bahcivan`) |
+| `/api/retrieve` | `POST` | Doğrudan Semantik+Morfolojik hibrit Qdrant araması |
+| `/api/ask` | `POST` | Otomatik/manuel uzman + alan RAG + tekrar korumalı yanıt (`query`, `adapter`, `use_rag`, `doc_text`, `max_new_tokens`, `temperature`, `repetition_penalty`, `no_repeat_ngram_size`) |
+
+---
+
+## 🧭 Temel Mimari Vizyon ve Felsefe (v1.x Tarihsel Bağlam ve Ontoloji)
 
 Geleneksel Büyük Dil Modelleri (LLM), devasa veri setleriyle bir kez eğitilip o andan itibaren yeni hiçbir şey öğrenemeyen ve dünyadaki tüm olguları ağırlık matrislerinde ezberlemeye çalışan **"Hafızasız Devler" (Memoryless Giants)** olarak işlev görür. 
 

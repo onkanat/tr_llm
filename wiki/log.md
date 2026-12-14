@@ -1,7 +1,7 @@
 ---
 tags: [log]
-date: 2026-09-28
-sources: [scripts/]
+date: 2026-12-14
+sources: [scripts/, src/llm/, src/gateway/, src/rag/, data/eval/]
 status: active
 ---
 
@@ -12,6 +12,15 @@ Bu dosya, Kristal-Vektörel Mimarisi projesindeki kodlama adımlarını, eğitim
 ---
 
 ## 📅 Kronolojik Loglar
+
+### 2026-12-14: Anka v2 Tur 1 (1B Ön-Eğitim + Faz 4a/4b/4c) ve Tur 2 (SFT v2 + 4 Alan Semantik RAG + Gateway v2.1)
+* **Anka v2 Çekirdek ve 1B Ön-Eğitim (`anka_v2_1b_best.pt`):** 12-katmanlı SwiGLU/RMSNorm/RoPE weight-tied **110.385.408** parametreli `AnkaV2Model` (`src/llm/anka_v2.py`) ve `zero_oov_lower=True` tokenizer ile 30.500 adım (8s 35dk, RTX 2080 Ti) ön-eğitim tamamlandı; 3/3 kapı geçti (`val_ppl=6.5763`, 5-prob `<BELGE>` 4g=`0.9289`, Kalıp C rakam kopya `exact=True`, `spam=0`, `unk=0.0`; rapor: `data/eval/anka_v2_1b_final_hukum.md`).
+* **Faz 4a SFT v1 + Faz 4b 3 LoRA Uzmanı + Faz 4c `kanun_madde_sem`:** `anka_v2_sft_v1_best.pt` (2.000 adım + %15 replay, `val_sft_ce=1.7094`, `val_lm_ppl=6.9629`, SFT `<BELGE>` 4g=`0.8978`; rapor: `data/eval/anka_v2_sft_v1_hukum.md`), 3 sıcak-değişimli LoRA (`legal`, `marangoz`, `bahcivan`, 9,7 MB/adaptör), `kanun_madde_sem` (4.373 kanun maddesi, `multilingual-e5-base` 768-d + Türkçe morfem IDF) ve FastAPI Gateway (`anka-v2-gateway.service`, `.107:8088`) devreye alındı.
+* **Tur 2 İyileştirmeleri (`v2.1.0`):**
+  * `AnkaV2Model.generate()` içine üretim-özel `repetition_penalty` + `no_repeat_ngram_size` eklenerek açgözlü tekrar döngüleri (`cila saati...`) giderildi.
+  * 3 yeni alan koleksiyonu indekslendi: `marangoz_sem` (4.349), `bahcivan_sem` (2.202), `genel_sem` (3.500); `kanun_madde_sem` için deterministik `extract_statutory_ref()` metadata eşleştirmesi eklendi.
+  * Küratörlü `data/pedagogy/tr_genel_bilgi_v1.jsonl` (114 kayıt), `bahcivan_arena.jsonl` `soru/cevap` desteği, çift `Teknik Çözüm:` temizliği ve sayısal-sadakat/alan RAG üreteçleriyle `anka_v2_sft_v2_best.pt` (1.200 adım + %15 replay) eğitildi — **3/3 GEÇTİ** (`val_sft_ce=1.4509`, `val_lm_ppl=7.0273`, SFT `<BELGE>` olgu isabeti `0.60 → 0.90`; rapor: `data/eval/anka_v2_sft_v2_hukum.md`).
+  * 3 LoRA adaptörü `sft_v2` üzerinde yenilendi (tümü 3/3 GEÇTİ: `data/eval/anka_v2_lora_{legal,marangoz,bahcivan}_hukum.md`), Gateway v2.1 `.107:8088` üzerinde Mac'ten 8/8 canlı sorguyla doğrulandı (`data/eval/anka_v2_round2_live_verify.json`, `unk=0.0`, `4g=0.7907–1.0000`, `20–37 tok/s`; 19/19 pytest).
 
 ### 2026-09-28: anka_bellek Taşınması, TriModalRouter Eğitimi, Gateway Entegrasyonu ve Soru Filtresi Şartnamesi (T-0151 .. T-0161)
 * **T-0151 (anka_bellek Yeniden Adlandırma):** `kristal_bellek` adı kod tabanında 7 dosya ve 36 geçişle `anka_bellek` olarak güncellendi; `generate_kristal_vector` fonksiyon adı korundu; `VectorMemory()` ve `_resolve_target_memory` anka_bellek varsayılanıyla hizalandı (commit `a9a5b03`, koşum-2 6/6 GEÇTİ, damga `06:33:06Z`).
