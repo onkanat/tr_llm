@@ -1,0 +1,542 @@
+{
+  "health": {
+    "status": "ok",
+    "arch": "anka_v2",
+    "version": "2.2.0",
+    "started_utc": "2026-12-14T10:16:57Z",
+    "checkpoint": "data/anka_v2/anka_v2_sft_v2_best.pt",
+    "device": "cuda",
+    "vram_allocated_mb": 440.0,
+    "adapters": [
+      "bahcivan",
+      "legal",
+      "marangoz"
+    ],
+    "active_adapter": "base",
+    "rag_collections": [
+      "kanun_madde_kristal",
+      "marangoz_kristal",
+      "bahcivan_kristal",
+      "genel_kristal"
+    ],
+    "semantic_rag": true,
+    "embedder_backend": "anka_biencoder",
+    "fsm_enabled": true,
+    "epistemic_enabled": true,
+    "router_mode": "trimodal"
+  },
+  "epistemic_status": {
+    "tau": 2.5,
+    "trigger_signal": "entropy",
+    "similarity_threshold": 0.72,
+    "unk_token_id": 0,
+    "record_failures": false,
+    "future_train_path": "data/future_train_vector.jsonl",
+    "pending_backlog": 2,
+    "total_queries": 16,
+    "total_retrieval_triggers": 0,
+    "total_epistemic_failures": 0
+  },
+  "route_accuracy": "8/8",
+  "load_sec": 20.3,
+  "probes": [
+    {
+      "query": "TCK 157 dolandırıcılık suçu nedir?",
+      "expected": "legal",
+      "routed": "legal",
+      "route_ok": true,
+      "route": {
+        "adapter": "legal",
+        "use_rag": true,
+        "confidence": 0.9997,
+        "scores": {
+          "legal": 3.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "legal": [
+            "tck"
+          ]
+        },
+        "rag_collection": "kanun_madde_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "dolandırıcılık",
+          "ne",
+          "suç",
+          "tck"
+        ],
+        "expert_weights": {
+          "base": 0.0001,
+          "legal": 0.9997,
+          "marangoz": 0.0,
+          "bahcivan": 0.0001
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "kanun_madde_kristal",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "Türk Ceza Kanunu (Sayı: 5237) Madde 157- (1) Hileli davranışlarla bir kimseyi aldatıp, onun veya başkasının zararına olarak, kendisine veya ",
+      "grounding_4gram": 0.8587,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 96,
+        "masked_steps": 96,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 0.1886,
+        "entropy_post": 0.0277,
+        "delta_h": -0.1609,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 3.269,
+      "tokens_per_sec": 29.4,
+      "response_text": "5237 sayılı Türk ceza Kanunu madde 157 uyarınca: madde 157- ( 1) hileli davranışlarla bir kimseyi aldatıp, onun veya başkasının zararına olarak, kendisine veya başkasına bir yarar sağlayan kişiye bir yıldan beş yıla kadar hapis ve beşbin güne kadar adli para cezası verilir."
+    },
+    {
+      "query": "6098 sayılı Türk Borçlar Kanunu madde 49 haksız fiil sorumluluğu nedir?",
+      "expected": "legal",
+      "routed": "legal",
+      "route_ok": true,
+      "route": {
+        "adapter": "legal",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 10.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "legal": [
+            "kanun",
+            "madde",
+            "borçlar kanun",
+            "6098"
+          ]
+        },
+        "rag_collection": "kanun_madde_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "borç",
+          "fiil",
+          "hak",
+          "kanun",
+          "madde",
+          "ne",
+          "sayı",
+          "sorum",
+          "türk"
+        ],
+        "expert_weights": {
+          "base": 0.0,
+          "legal": 1.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "kanun_madde_kristal",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "Türk Borçlar Kanunu (Sayı: 6098) Madde 49- Kusurlu ve hukuka aykırı bir fiille başkasına zarar veren, bu zararı gidermekle yükümlüdür. Zarar",
+      "grounding_4gram": 0.7442,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 95,
+        "masked_steps": 95,
+        "top1_overrides": 2
+      },
+      "epistemic": {
+        "entropy_pre": 0.1214,
+        "entropy_post": 0.0999,
+        "delta_h": -0.0215,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 2.813,
+      "tokens_per_sec": 33.1,
+      "response_text": "6098 sayılı Türk borçlar Kanunu madde 49 uyarınca: madde 49- kusurlu ve hukuka aykırı bir fiille başkasına zarar veren, bu zararı gidermekle yükümlüdür. zarar verici fiili yasaklayan bir hukuk kuralı bulunmasa bile, ahlaka aykırı bir fiille diğerine kasten zarar veren de, bu zararı giderimidir. II. zararın ve kusurun ispatı"
+    },
+    {
+      "query": "Meşe ağacı zımparalama ve cila uygulaması nasıl yapılır?",
+      "expected": "marangoz",
+      "routed": "marangoz",
+      "route_ok": true,
+      "route": {
+        "adapter": "marangoz",
+        "use_rag": true,
+        "confidence": 0.9994,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 4.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "marangoz": [
+            "cila",
+            "meşe ağac"
+          ]
+        },
+        "rag_collection": "marangoz_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "ağa",
+          "cila",
+          "meşe",
+          "nasıl",
+          "uygulama",
+          "ve",
+          "yapıl",
+          "zımparalama"
+        ],
+        "expert_weights": {
+          "base": 0.0003,
+          "legal": 0.0002,
+          "marangoz": 0.9994,
+          "bahcivan": 0.0001
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "marangoz_kristal",
+      "rag_score": 0.5,
+      "rag_doc_snippet": "Ahşap atölyesi güvenlik ve imalat rehberi: Zımparalama yaparken neden lif yönünde zımpara yapılmalıdır? — Ahşabın liflerine dik veya dairese",
+      "grounding_4gram": 1.0,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 49,
+        "masked_steps": 49,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 0.166,
+        "entropy_post": 0.1631,
+        "delta_h": -0.0029,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 1.492,
+      "tokens_per_sec": 31.5,
+      "response_text": "Ahşabın liflerine dik veya dairesel zımpara yapıldığında lifler koparak derin çizikler oluşturur ve cila sürüldüğünde bu çizikler çok belirgin hale gelir. lif yönünde zımparalama pürüzsüz bir yüzey sağlar."
+    },
+    {
+      "query": "Ahşap mobilya yapımında kırlangıç kuyruğu geçme tekniği nedir?",
+      "expected": "marangoz",
+      "routed": "marangoz",
+      "route_ok": true,
+      "route": {
+        "adapter": "marangoz",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 9.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {
+          "marangoz": [
+            "ahşap",
+            "kırlangıç kuyruğu",
+            "geçme",
+            "mobilya"
+          ]
+        },
+        "rag_collection": "marangoz_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "ahşap",
+          "geçme",
+          "kuyruk",
+          "kırlangıç",
+          "mobilya",
+          "ne",
+          "teknik",
+          "yapım"
+        ],
+        "expert_weights": {
+          "base": 0.0,
+          "legal": 0.0,
+          "marangoz": 1.0,
+          "bahcivan": 0.0
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "marangoz_kristal",
+      "rag_score": 0.6667,
+      "rag_doc_snippet": "Masif mobilya standartlarına göre açıkla: Usta marangoz olarak kırlangıç kuyruğu geçme tekniğinin püf noktalarını açıkla. — Teknik Çözüm: Kı",
+      "grounding_4gram": 1.0,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 59,
+        "masked_steps": 59,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 1.2375,
+        "entropy_post": 0.1126,
+        "delta_h": -1.1249,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 1.736,
+      "tokens_per_sec": 32.8,
+      "response_text": "Teknik çözüm: kırlangıç kuyruğu uygulamasında çekme kuvvetine karşı mekanik olarak kilitlenen, özellikle çekmece kasalarında ve sandık köşelerinde ayrılmaz mukavim birleşimdir. Birleşme yanaklarının birbirine boşluksuz ve kasmadan oturması mukavemet için şarttır."
+    },
+    {
+      "query": "Domates fidelerinde yaprak bitine karşı organik mücadele nasıl yapılır?",
+      "expected": "bahcivan",
+      "routed": "bahcivan",
+      "route_ok": true,
+      "route": {
+        "adapter": "bahcivan",
+        "use_rag": true,
+        "confidence": 1.0,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 7.5
+        },
+        "matched_terms": {
+          "bahcivan": [
+            "fide",
+            "domates",
+            "yaprak biti"
+          ]
+        },
+        "rag_collection": "bahcivan_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "bit",
+          "domates",
+          "fide",
+          "karşı",
+          "mücadele",
+          "nasıl",
+          "organik",
+          "yaprak",
+          "yapıl"
+        ],
+        "expert_weights": {
+          "base": 0.0,
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 1.0
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "bahcivan_kristal",
+      "rag_score": 0.8333,
+      "rag_doc_snippet": "Organik domates nasıl yetiştirilir? — Organik domates yetiştiriciliğinde önce toprak olgun çiftlik gübresi ve kompostla zenginleştirilir. Fi",
+      "grounding_4gram": 0.9143,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 77,
+        "masked_steps": 77,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 0.6876,
+        "entropy_post": 0.6827,
+        "delta_h": -0.0049,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 2.229,
+      "tokens_per_sec": 33.6,
+      "response_text": "Organik domates yetiştiriciliğinde önce toprak olgun çiftlik gübresi ve kompostla zenginleştirilir. fideler 50-60 santimetre aralıklarla dikilir ve kompostla zenginleştirilir, hastalıklara karşı bordo bulamacı ve sarımsak ekstresi gibi bitkisel koruma yöntemleri kullanılır."
+    },
+    {
+      "query": "Meyve ağaçlarında kış budaması ne zaman ve nasıl yapılmalıdır?",
+      "expected": "bahcivan",
+      "routed": "bahcivan",
+      "route_ok": true,
+      "route": {
+        "adapter": "bahcivan",
+        "use_rag": true,
+        "confidence": 0.9627,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 3.0
+        },
+        "matched_terms": {
+          "bahcivan": [
+            "budama"
+          ]
+        },
+        "rag_collection": "bahcivan_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "ağaç",
+          "budama",
+          "kış",
+          "meyve",
+          "nasıl",
+          "ne",
+          "ve",
+          "yapıl",
+          "zaman"
+        ],
+        "expert_weights": {
+          "base": 0.0002,
+          "legal": 0.0001,
+          "marangoz": 0.0371,
+          "bahcivan": 0.9627
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "bahcivan_kristal",
+      "rag_score": 0.8333,
+      "rag_doc_snippet": "Meyve dalı seyreltmesi ne zaman budanır? — Çekirdekli meyve ağaçlarında dal seyreltme budaması kış sonu ile ilkbahar başında, gözler uyanmad",
+      "grounding_4gram": 0.7609,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 51,
+        "masked_steps": 51,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 1.5757,
+        "entropy_post": 1.0095,
+        "delta_h": -0.5662,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 1.559,
+      "tokens_per_sec": 31.4,
+      "response_text": "Çekirdekli meyve ağaçlarında dal seyreltme budaması kış sonu ile ilkbahar başında, gözler uyanmadan yapılır. yeşil sürgün dönemindeki yaz eğrilir, hava don tehlikesini azaltmak için bu yola gider."
+    },
+    {
+      "query": "Türkiye Cumhuriyeti ne zaman kuruldu?",
+      "expected": "base",
+      "routed": "base",
+      "route_ok": true,
+      "route": {
+        "adapter": "base",
+        "use_rag": true,
+        "confidence": 0.759,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {},
+        "rag_collection": "genel_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "cumhuriyet",
+          "kurul",
+          "ne",
+          "türkiye",
+          "zaman"
+        ],
+        "expert_weights": {
+          "base": 0.759,
+          "legal": 0.0588,
+          "marangoz": 0.163,
+          "bahcivan": 0.0191
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "genel_kristal",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "Türkiye Cumhuriyeti ne zaman ilan edildi? — Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde Mustafa Kemal Atatürk önderliğinde ilan edilmiştir.",
+      "grounding_4gram": 1.0,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 36,
+        "masked_steps": 36,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 0.0454,
+        "entropy_post": 0.0547,
+        "delta_h": 0.0093,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 1.091,
+      "tokens_per_sec": 31.2,
+      "response_text": "Türkiye Cumhuriyeti, 29 ekim 1923 tarihinde Mustafa kemal Atatürk önderliğinde ilan edilmiştir."
+    },
+    {
+      "query": "Fotosentez olayının temel aşamaları nelerdir?",
+      "expected": "base",
+      "routed": "base",
+      "route_ok": true,
+      "route": {
+        "adapter": "base",
+        "use_rag": true,
+        "confidence": 0.9039,
+        "scores": {
+          "legal": 0.0,
+          "marangoz": 0.0,
+          "bahcivan": 0.0
+        },
+        "matched_terms": {},
+        "rag_collection": "genel_kristal",
+        "routing_mode": "trimodal",
+        "matched_roots": [
+          "aşama",
+          "fotosentez",
+          "neler",
+          "olay",
+          "temel"
+        ],
+        "expert_weights": {
+          "base": 0.9039,
+          "legal": 0.0219,
+          "marangoz": 0.071,
+          "bahcivan": 0.0032
+        }
+      },
+      "rag_used": true,
+      "rag_collection": "genel_kristal",
+      "rag_score": 1.0,
+      "rag_doc_snippet": "Fotosentez için gerekli temel maddeler nelerdir? — Fotosentez için ışık enerjisi, su, karbondioksit ve klorofil gereklidir; bu süreç sonunda",
+      "grounding_4gram": 1.0,
+      "unk_ratio": 0.0,
+      "fsm_stats": {
+        "total_steps": 26,
+        "masked_steps": 26,
+        "top1_overrides": 0
+      },
+      "epistemic": {
+        "entropy_pre": 1.0082,
+        "entropy_post": 0.3893,
+        "delta_h": -0.6189,
+        "needs_retrieval": false,
+        "epistemic_failure": false,
+        "failure_reason": null,
+        "future_train_recorded": false,
+        "future_train_path": null
+      },
+      "latency_sec": 0.804,
+      "tokens_per_sec": 29.8,
+      "response_text": "Fotosentez için ışık enerjisi, su, karbondioksit ve klorofil gereklidir; bu süreç sonunda glikoz ve oksijen üretilir."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "eval_pairs": 256,
+  "anka_biencoder": {
+    "recall@1": 0.9883,
+    "recall@3": 1.0,
+    "mrr@10": 0.9941,
+    "count": 256,
+    "elapsed_sec": 9.634
+  },
+  "biencoder_meta": {
+    "base_checkpoint": "data/anka_v2/anka_v2_sft_v2_best.pt",
+    "step": 1000,
+    "train_pairs": 10812,
+    "val_pairs": 256,
+    "val_metrics": {
+      "recall@1": 0.9883,
+      "recall@3": 1.0,
+      "mrr@10": 0.9941,
+      "count": 256
+    },
+    "morph_gate": 0.745
+  },
+  "e5_base": {
+    "recall@1": 0.8594,
+    "recall@3": 0.957,
+    "mrr@10": 0.9078,
+    "count": 256,
+    "elapsed_sec": 17.961
+  },
+  "gate_recall3_ratio_vs_e5": 1.0449,
+  "gate_passed": true
+}

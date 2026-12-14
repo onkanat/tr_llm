@@ -231,6 +231,20 @@ class AnkaV2Model(nn.Module):
     def set_gradient_checkpointing(self, enabled: bool = True) -> None:
         self.gradient_checkpointing = enabled
 
+    def encode_hidden(self, x: torch.Tensor) -> torch.Tensor:
+        """Son katman RMSNorm (ln_f) gizli durumlarını (B, T, n_embd) döner; lm_head hesaplamaz."""
+        h = self.drop(self.tok_emb(x))
+        for block in self.blocks:
+            if self.gradient_checkpointing and self.training:
+                def _block_fn(inp: torch.Tensor, blk: AnkaV2Block = block) -> torch.Tensor:
+                    out, _ = blk(inp, past_kv=None, use_cache=False)
+                    return out
+
+                h = grad_checkpoint(_block_fn, h, use_reentrant=False)
+            else:
+                h, _ = block(h, past_kv=None, use_cache=False)
+        return self.ln_f(h)
+
     def forward(
         self,
         x: torch.Tensor,
@@ -238,6 +252,7 @@ class AnkaV2Model(nn.Module):
         ignore_index: int = -100,
         past_key_values: Optional[Sequence[Optional[PastKV]]] = None,
         use_cache: bool = False,
+        return_hidden: bool = False,
     ) -> Any:
         h = self.drop(self.tok_emb(x))
         new_past_kv: Optional[List[PastKV]] = [] if use_cache else None
@@ -267,7 +282,11 @@ class AnkaV2Model(nn.Module):
             )
 
         if use_cache:
+            if return_hidden:
+                return logits, loss, tuple(new_past_kv or ()), h
             return logits, loss, tuple(new_past_kv or ())
+        if return_hidden:
+            return logits, loss, h
         return logits, loss
 
     @torch.no_grad()
@@ -281,14 +300,22 @@ class AnkaV2Model(nn.Module):
         suppress_ids: Optional[Iterable[int]] = None,
         repetition_penalty: float = 1.0,
         no_repeat_ngram_size: int = 0,
-    ) -> torch.Tensor:
+        logit_processor: Optional[Any] = None,
+        return_telemetry: bool = False,
+    ) -> Any:
         was_training = self.training
         self.eval()
         suppress_list = list(suppress_ids) if suppress_ids is not None else []
         prompt_len = idx.size(1)
+        step_entropies: List[float] = []
         try:
             if max_new_tokens <= 0:
+                if return_telemetry:
+                    return idx, {"mean_entropy": 0.0, "first_entropy": 0.0, "max_entropy": 0.0, "steps": 0}
                 return idx
+
+            if logit_processor is not None and hasattr(logit_processor, "reset"):
+                logit_processor.reset(idx.size(0))
 
             past_kv = None
             out = idx
@@ -300,7 +327,14 @@ class AnkaV2Model(nn.Module):
             logits, _, past_kv = self(context, use_cache=True)
 
             for _ in range(max_new_tokens):
-                next_logits = logits[:, -1, :].float()
+                raw_logits = logits[:, -1, :].float()
+                if return_telemetry:
+                    log_p = F.log_softmax(raw_logits, dim=-1)
+                    probs_raw = log_p.exp()
+                    ent = -(probs_raw * log_p).sum(dim=-1).mean().item()
+                    step_entropies.append(float(ent))
+
+                next_logits = raw_logits.clone() if return_telemetry else raw_logits
                 if suppress_list:
                     next_logits[:, suppress_list] = float("-inf")
 
@@ -329,6 +363,12 @@ class AnkaV2Model(nn.Module):
                         if banned:
                             next_logits[b, banned] = float("-inf")
 
+                if logit_processor is not None:
+                    if hasattr(logit_processor, "apply"):
+                        next_logits = logit_processor.apply(next_logits)
+                    else:
+                        next_logits = logit_processor(next_logits, out[:, prompt_len:])
+
                 if temperature <= 0.0:
                     next_tok = torch.argmax(next_logits, dim=-1, keepdim=True)
                 else:
@@ -340,6 +380,9 @@ class AnkaV2Model(nn.Module):
                     probs = F.softmax(scaled, dim=-1)
                     next_tok = torch.multinomial(probs, num_samples=1)
 
+                if logit_processor is not None and hasattr(logit_processor, "advance"):
+                    logit_processor.advance(next_tok)
+
                 out = torch.cat((out, next_tok), dim=1)
                 if eos_id is not None and torch.all(next_tok == eos_id):
                     break
@@ -350,6 +393,15 @@ class AnkaV2Model(nn.Module):
                     logits, _, past_kv = self(window, use_cache=True)
                 else:
                     logits, _, past_kv = self(next_tok, past_key_values=past_kv, use_cache=True)
+
+            if return_telemetry:
+                telem = {
+                    "mean_entropy": round(sum(step_entropies) / len(step_entropies), 4) if step_entropies else 0.0,
+                    "first_entropy": round(step_entropies[0], 4) if step_entropies else 0.0,
+                    "max_entropy": round(max(step_entropies), 4) if step_entropies else 0.0,
+                    "steps": len(step_entropies),
+                }
+                return out, telem
             return out
         finally:
             if was_training:

@@ -1,22 +1,20 @@
-"""Anka v2 — Birleşik Çıkarım, Canlı Qdrant RAG ve Sıcak-Değişimli LoRA Motoru.
+"""Anka v2.2 — Birleşik Çıkarım, FSM-Kılavuzlu Dekod, Epistemik Merak,
+Morfolojik/TriModal Yönlendirme, Paylaşımlı Bi-Encoder ve Sıcak-Değişimli LoRA Motoru.
 
 Özellikler:
-- Tek bir `AnkaV2Model` (110M, 422 MB) örneği üzerinde birden fazla alan LoRA adaptörünü
-  (`legal`, `marangoz`, `bahcivan` vb.) bellek kopyalamadan milisaniye içinde değiştirir.
-- Canlı Qdrant (ör. `http://192.168.1.22:6333`) üzerinde `kanun_madde`, `gts_bellek`,
-  `anka_bellek`, `simulasyon_bellek` koleksiyonlarında morfem-hibrit (dense+sparse RRF)
-  arama yapar ve en iyi belgeyi `<BELGE> ... </BELGE>` zarfıyla 512-token bütçesi
-  içinde güvenli biçimde koşullar.
-- Üretim sonrası belgeyle token 4-gram alıntı örtüşmesi, `<UNK>` oranı ve hız
-  telemetrisi döner.
+- Tek bir donmuş `AnkaV2Model` (110,39M, 422 MB) üzerinde:
+  1. Alan LoRA adaptörleri (`legal`, `marangoz`, `bahcivan`) + paylaşımlı `"retriever"` Bi-Encoder LoRA
+  2. Morfotaktik FSM-Kılavuzlu Çıkarım (`MorphotacticsFSMIndex`) — 0 sahipsiz ek, 0 yapısal sızıntı
+  3. `CuriosityEngine` tabanlı Epistemik Merak + 14 alanlı `future_train_vector.jsonl` kaydı
+  4. Morfolojik Kök + Nöral `TriModalRouter` alan yönlendirmesi
+  5. Canlı Qdrant üzerinde Kristal Bi-Encoder veya E5 + Morfem Sparse RRF hibrit arama
 """
 
 from __future__ import annotations
 
-import os
 import re
 import time
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import torch
 
@@ -24,14 +22,18 @@ from src.compiler.core import CrystalCompiler
 from src.compiler.decompiler import MorphemeDecompiler
 from src.compiler.lexicon import LexiconManager
 from src.compiler.morphotactics import build_default_graph
+from src.gateway.anka_v2_router import AnkaV2TriModalRouter, resolve_domain_collection
 from src.llm.anka_v2 import AnkaV2Model
+from src.llm.anka_v2_epistemic import AnkaV2EpistemicMonitor, PreEpistemicSignal
 from src.llm.anka_v2_lora import (
     LoRAConfig,
     LoRALinear,
     inject_lora,
 )
+from src.llm.fsm_decoder import MorphotacticsFSMIndex
 from src.llm.prompt_contract import render_prompt
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
+from src.rag.anka_v2_biencoder import AnkaV2BiEncoder, MorphemeWeightedPoolingHead, build_morpheme_weight_table
 from src.rag.embedding import generate_kristal_vector, generate_sparse_vector
 from src.rag.semantic_embedding import SemanticEmbedder
 from src.rag.vector_memory import VectorMemory
@@ -43,26 +45,61 @@ DEFAULT_RAG_COLLECTIONS: Tuple[str, ...] = (
     "simulasyon_bellek",
 )
 
+_INTERNAL_RETRIEVER_ADAPTER = "__retriever__"
+
 _KNOWN_LAW_NOS = {
     "657", "2577", "2872", "3194", "4708", "4721", "4857", "5237",
     "5271", "5378", "5510", "6098", "6100", "6331", "6446", "6502", "6698",
 }
+_LAW_ABBR_TO_NO: Dict[str, str] = {
+    "tck": "5237",
+    "cmk": "5271",
+    "tbk": "6098",
+    "tmk": "4721",
+    "hmk": "6100",
+    "kvkk": "6698",
+    "dmk": "657",
+    "iyuk": "2577",
+    "tkhk": "6502",
+    "sgk": "5510",
+    "isg": "6331",
+}
 _LAW_NO_RE = re.compile(r"\b(\d{3,4})\b")
 _MADDE_NO_RE = re.compile(r"(?:madde|md\.?|m\.)\s*(\d+)\b", re.IGNORECASE)
+_LAW_ABBR_REF_RE = re.compile(
+    r"\b(TCK|CMK|TBK|TMK|HMK|KVKK|DMK|İYUK|IYUK|TKHK|SGK|İSG|ISG)\b(?:\s*(?:madde|md\.?|m\.?)?\s*(\d+))?\b",
+    re.IGNORECASE,
+)
 
 
 def extract_statutory_ref(query: str) -> Tuple[Optional[str], Optional[str]]:
-    """Sorgudan açık kanun numarası (örn. '4857') ve madde numarası (örn. '17') çıkarır."""
+    """Sorgudan açık kanun numarası/kısaltması (örn. '4857', 'TCK') ve madde numarası (örn. '157') çıkarır."""
+    q = query or ""
     law_no: Optional[str] = None
-    for m in _LAW_NO_RE.finditer(query or ""):
+    madde_no: Optional[str] = None
+
+    for m in _LAW_NO_RE.finditer(q):
         cand = m.group(1).lstrip("0") or m.group(1)
         if cand in _KNOWN_LAW_NOS:
             law_no = cand
             break
-    madde_no: Optional[str] = None
-    mm = _MADDE_NO_RE.search(query or "")
+
+    mm = _MADDE_NO_RE.search(q)
     if mm:
         madde_no = mm.group(1).lstrip("0") or mm.group(1)
+
+    abbr_m = _LAW_ABBR_REF_RE.search(q)
+    if abbr_m:
+        raw_abbr = abbr_m.group(1).replace("İ", "i").replace("I", "i").lower()
+        mapped_law = _LAW_ABBR_TO_NO.get(raw_abbr)
+        if mapped_law:
+            if law_no is None:
+                law_no = mapped_law
+            if madde_no is None and abbr_m.group(2):
+                cand_m = abbr_m.group(2).lstrip("0") or abbr_m.group(2)
+                if cand_m != mapped_law:
+                    madde_no = cand_m
+
     return law_no, madde_no
 
 
@@ -73,7 +110,7 @@ def _fourgrams(seq: Sequence[int]) -> set[Tuple[int, ...]]:
 
 
 class AnkaV2Engine:
-    """Anka v2 çıkarım + canlı Qdrant hibrit RAG + sıcak-değişimli LoRA motoru."""
+    """Anka v2.2 çıkarım + FSM + Epistemik Merak + TriModalRouter + Bi-Encoder/RAG + LoRA motoru."""
 
     def __init__(
         self,
@@ -86,6 +123,15 @@ class AnkaV2Engine:
         qdrant_timeout: float = 3.0,
         semantic_model: Optional[str] = None,
         semantic_device: Optional[str] = None,
+        use_fsm: bool = True,
+        use_epistemic: bool = True,
+        epistemic_tau: float = 2.5,
+        epistemic_similarity_threshold: float = 0.72,
+        future_train_path: str = "data/future_train_vector.jsonl",
+        record_epistemic_failures: bool = False,
+        router_state_path: Optional[str] = None,
+        biencoder_path: Optional[str] = None,
+        embedder_type: str = "auto",
     ) -> None:
         if device == "auto":
             if torch.cuda.is_available():
@@ -110,12 +156,13 @@ class AnkaV2Engine:
             self.compiler, self.vocab, literal_entity_mode=False, zero_oov_lower=False
         )
         self.decompiler = MorphemeDecompiler(self.compiler, vocab=self.vocab)
+        self.embedder_type = embedder_type
         self._semantic_embedder: Optional[SemanticEmbedder] = (
             SemanticEmbedder(
                 model_name=semantic_model,
                 device=semantic_device or str(self.device),
             )
-            if semantic_model
+            if semantic_model and embedder_type in ("auto", "e5")
             else None
         )
 
@@ -125,10 +172,43 @@ class AnkaV2Engine:
         self.model.eval()
         self.checkpoint_path = checkpoint_path
 
+        # Faz 1: Morfotaktik FSM-Kılavuzlu Çıkarım İndeksi
+        self.use_fsm = bool(use_fsm)
+        self.fsm_index = MorphotacticsFSMIndex.from_compiler(
+            self.compiler, self.vocab, roots_path=roots_path
+        )
+
+        # Faz 2: Epistemik Merak (`CuriosityEngine`) Gözlemcisi
+        self.use_epistemic = bool(use_epistemic)
+        self.epistemic_monitor = AnkaV2EpistemicMonitor(
+            vocab=self.vocab,
+            tokenizer=self.tokenizer,
+            hidden_dim=self.model.config.n_embd,
+            tau=epistemic_tau,
+            similarity_threshold=epistemic_similarity_threshold,
+            future_train_path=future_train_path,
+            record_failures=record_epistemic_failures,
+            device=self.device,
+        )
+
         # Sıcak-değişimli LoRA deposu: name -> (LoRAConfig, state_dict, meta)
         self._adapters: Dict[str, Tuple[LoRAConfig, Dict[str, torch.Tensor], Dict[str, Any]]] = {}
         self._injected_lora_cfg: Optional[LoRAConfig] = None
         self.active_adapter: Optional[str] = None
+
+        # Faz 4: Paylaşımlı Yerel Morfolojik Bi-Encoder (`__retriever__` LoRA)
+        self._biencoder: Optional[AnkaV2BiEncoder] = None
+        if biencoder_path:
+            self.register_biencoder(biencoder_path)
+
+        # Faz 3: Morfolojik Kök + Nöral `TriModalRouter`
+        self.router = AnkaV2TriModalRouter(
+            compiler=self.compiler,
+            hidden_dim=self.model.config.n_embd,
+            router_state_path=router_state_path,
+            device=self.device,
+            prefer_kristal=(self._biencoder is not None or embedder_type == "anka_biencoder"),
+        )
 
         # Opsiyonel Qdrant bağlantıları
         self.qdrant_url = qdrant_url
@@ -153,14 +233,17 @@ class AnkaV2Engine:
 
     @property
     def adapter_names(self) -> List[str]:
-        return sorted(self._adapters.keys())
+        return sorted(k for k in self._adapters.keys() if k != _INTERNAL_RETRIEVER_ADAPTER)
 
-    def register_adapter(self, name: str, adapter_path: str) -> Dict[str, Any]:
-        """Bir LoRA adaptörünü belleğe kaydeder (henüz etkinleştirmez)."""
-        payload = torch.load(adapter_path, map_location="cpu", weights_only=False)
-        if not isinstance(payload, dict) or payload.get("arch") != "anka_v2_lora":
-            raise ValueError(f"Geçersiz AnkaV2 LoRA dosyası: {adapter_path}")
-        cfg = LoRAConfig.from_dict(payload["lora_config"])
+    @property
+    def embedder_backend(self) -> str:
+        if self._biencoder is not None and self.embedder_type in ("auto", "anka_biencoder"):
+            return "anka_biencoder"
+        if self._semantic_embedder is not None and self.embedder_type in ("auto", "e5"):
+            return f"e5:{self._semantic_embedder.model_name}"
+        return "kristal_hash"
+
+    def _ensure_lora_slot(self, cfg: LoRAConfig) -> None:
         if self._injected_lora_cfg is None:
             inject_lora(self.model, cfg, freeze_base=True)
             self.model.to(self.device)
@@ -175,8 +258,62 @@ class AnkaV2Engine:
                     f"Sıcak-değişim için LoRA şekli uyuşmalı: beklenen r={self._injected_lora_cfg.r}, "
                     f"gelen r={cfg.r}"
                 )
+
+    def register_adapter(self, name: str, adapter_path: str) -> Dict[str, Any]:
+        """Bir LoRA adaptörünü belleğe kaydeder (henüz etkinleştirmez)."""
+        payload = torch.load(adapter_path, map_location="cpu", weights_only=False)
+        if not isinstance(payload, dict) or payload.get("arch") != "anka_v2_lora":
+            raise ValueError(f"Geçersiz AnkaV2 LoRA dosyası: {adapter_path}")
+        cfg = LoRAConfig.from_dict(payload["lora_config"])
+        self._ensure_lora_slot(cfg)
         self._adapters[name] = (cfg, payload["lora_state_dict"], payload.get("meta", {}))
         return payload.get("meta", {})
+
+    def register_biencoder(self, biencoder_path: str) -> Dict[str, Any]:
+        """Paylaşımlı Anka v2 Morfolojik Bi-Encoder'ı (`__retriever__` LoRA + havuzlama) kaydeder."""
+        l_cfg, lora_state, pool_state, max_len, meta = AnkaV2BiEncoder.extract_adapter_components(
+            biencoder_path
+        )
+        has_lora = l_cfg is not None and bool(lora_state)
+        if has_lora:
+            assert l_cfg is not None
+            self._ensure_lora_slot(l_cfg)
+            self._adapters[_INTERNAL_RETRIEVER_ADAPTER] = (l_cfg, lora_state, meta)
+
+        mw = build_morpheme_weight_table(self.vocab)
+        head = MorphemeWeightedPoolingHead(
+            hidden_dim=self.model.config.n_embd,
+            morpheme_weights=mw,
+        )
+        head.load_state_dict(pool_state, strict=False)
+        head.to(self.device)
+        head.eval()
+
+        def _activate_ret() -> Optional[str]:
+            prev = self.active_adapter
+            if has_lora:
+                self.activate_adapter(_INTERNAL_RETRIEVER_ADAPTER)
+            else:
+                self.activate_adapter(None)
+            return prev
+
+        def _restore_ret(prev: Optional[str]) -> None:
+            self.activate_adapter(prev)
+
+        self._biencoder = AnkaV2BiEncoder(
+            model=self.model,
+            tokenizer=self.tokenizer,
+            vocab=self.vocab,
+            pooling_head=head,
+            lora_config=l_cfg,
+            max_length=max_len,
+            device=self.device,
+            activate_hook=_activate_ret,
+            restore_hook=_restore_ret,
+        )
+        if hasattr(self, "router") and self.router is not None:
+            self.router.prefer_kristal = True
+        return meta
 
     @torch.no_grad()
     def _zero_lora_b(self) -> None:
@@ -205,22 +342,26 @@ class AnkaV2Engine:
         self.active_adapter = name
         return name
 
+    def _encode_dense_query(self, query: str, clean_ids: List[int], tags: str) -> List[float]:
+        if self._biencoder is not None and self.embedder_type in ("auto", "anka_biencoder"):
+            return self._biencoder.encode_query(query)
+        if self._semantic_embedder is not None and self.embedder_type in ("auto", "e5"):
+            return self._semantic_embedder.encode_query(query)
+        return generate_kristal_vector(clean_ids, tags)
+
     def retrieve(
         self,
         query: str,
         top_k: int = 3,
         collections: Optional[Sequence[str]] = None,
     ) -> List[Dict[str, Any]]:
-        """Canlı Qdrant koleksiyonlarında semantik/morfem-hibrit (dense+sparse RRF) arama yapar."""
+        """Canlı Qdrant koleksiyonlarında Kristal Bi-Encoder / semantik + morfem-hibrit RRF arama yapar."""
         if not self._memories:
             return []
         ids = self._rag_tokenizer.encode(query)
         clean_ids = [i for i in ids if i not in (0, 1, 2, 3)]
         tags = " ".join(self.vocab.decode(i) for i in clean_ids)
-        if self._semantic_embedder is not None:
-            dense_q = self._semantic_embedder.encode_query(query)
-        else:
-            dense_q = generate_kristal_vector(clean_ids, tags)
+        dense_q = self._encode_dense_query(query, clean_ids, tags)
         sparse_q = generate_sparse_vector(clean_ids, tags)
 
         target_cols = (
@@ -235,8 +376,7 @@ class AnkaV2Engine:
         seen_texts: set[str] = set()
         for col in target_cols:
             vm = self._memories[col]
-            # Açık kanun + madde numarası varsa Qdrant metadata eşleşmesini doğrudan çek (deterministik sadakat)
-            if col == "kanun_madde_sem" and req_law_no and req_madde_no:
+            if col in ("kanun_madde_sem", "kanun_madde_kristal") and req_law_no and req_madde_no:
                 try:
                     from qdrant_client.http import models as qmodels
 
@@ -319,7 +459,6 @@ class AnkaV2Engine:
                 p_ids = p_ids[-budget:]
             return p_ids, []
 
-        # Belgeyi gerekirse bütçeye sığacak şekilde kısalt (sorgu ve zarf korunur)
         doc_clean = " ".join(doc_text.split())
         doc_ids = _strip_eos(self.tokenizer.encode(doc_clean))
         if doc_ids and doc_ids[0] == bos_id:
@@ -331,7 +470,6 @@ class AnkaV2Engine:
         max_doc_tokens = max(24, budget - len(base_prompt) - 4)
         if len(doc_ids) > max_doc_tokens:
             doc_ids = doc_ids[:max_doc_tokens]
-            # Kırpılan belgeyi decompile etmek yerine orantılı karakter kesimi yap
             ratio = max_doc_tokens / max(1, len(self.tokenizer.encode(doc_clean)))
             cut_chars = max(60, int(len(doc_clean) * ratio))
             doc_clean = doc_clean[:cut_chars].rsplit(" ", 1)[0]
@@ -360,14 +498,45 @@ class AnkaV2Engine:
         repetition_penalty: Optional[float] = None,
         no_repeat_ngram_size: Optional[int] = None,
         min_rag_score: float = 0.0,
+        use_fsm: Optional[bool] = None,
+        use_epistemic: Optional[bool] = None,
+        record_epistemic: Optional[bool] = None,
+        epistemic_rag: bool = False,
     ) -> Dict[str, Any]:
-        """Sorguyu isteğe bağlı RAG, tekrar cezası ve LoRA adaptörüyle yanıtlar."""
+        """Sorguyu FSM, Epistemik Merak, TriModalRouter, RAG ve sıcak-değişimli LoRA ile yanıtlar."""
         t0 = time.time()
-        if adapter is not None:
+        eff_fsm = self.use_fsm if use_fsm is None else bool(use_fsm)
+        eff_epistemic = self.use_epistemic if use_epistemic is None else bool(use_epistemic)
+
+        # 1. Ön-tarama (CuriosityEngine + TriModalRouter gizli durumları)
+        pre_signal: Optional[PreEpistemicSignal] = None
+        if eff_epistemic:
+            bare_inst = instruction or "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla."
+            bare_ids, _ = self._fit_rag_prompt(bare_inst, query, None, max_new_tokens=max_new_tokens)
+            pre_signal = self.epistemic_monitor.measure_pre(self.model, bare_ids)
+
+        # 2. Yönlendirme / Adaptör seçimi
+        route_decision = None
+        if adapter == "auto":
+            route_decision = self.router.route(
+                query=query,
+                available_adapters=self.adapter_names,
+                available_collections=self.rag_collections,
+                prompt_vec=pre_signal.prompt_hidden if pre_signal is not None else None,
+                merak_vec=pre_signal.q_merak if pre_signal is not None else None,
+            )
+            self.activate_adapter(route_decision.adapter)
+            if rag_collections is None and route_decision.rag_collection:
+                rag_collections = [route_decision.rag_collection]
+        elif adapter is not None:
             self.activate_adapter(adapter)
 
+        # 3. Aktif Epistemik veya İstenen RAG
+        should_retrieve = bool(use_rag) or (
+            bool(epistemic_rag) and pre_signal is not None and pre_signal.needs_retrieval
+        )
         rag_hit: Optional[Dict[str, Any]] = None
-        if doc_text is None and use_rag and self._memories:
+        if doc_text is None and should_retrieve and self._memories:
             hits = self.retrieve(query, top_k=3, collections=rag_collections)
             if hits and float(hits[0].get("score", 0.0)) >= min_rag_score:
                 rag_hit = hits[0]
@@ -379,7 +548,6 @@ class AnkaV2Engine:
             else "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla."
         )
 
-        # RAG alıntı modunda daha yumuşak, açık üretimde daha sıkı tekrar koruması
         eff_rep = (
             repetition_penalty
             if repetition_penalty is not None
@@ -398,8 +566,9 @@ class AnkaV2Engine:
         out_close_id = self.vocab.encode("</OUTPUT>")
         unk_id = self.vocab.encode("<UNK>")
 
+        fsm_proc = self.fsm_index.create_processor() if eff_fsm else None
         x = torch.tensor([prompt_ids], dtype=torch.long, device=self.device)
-        out = self.model.generate(
+        gen_result = self.model.generate(
             x,
             max_new_tokens=max_new_tokens,
             temperature=temperature,
@@ -407,7 +576,14 @@ class AnkaV2Engine:
             eos_id=eos_id,
             repetition_penalty=eff_rep,
             no_repeat_ngram_size=eff_ngram,
-        )[0].tolist()
+            logit_processor=fsm_proc,
+            return_telemetry=eff_epistemic,
+        )
+        if eff_epistemic:
+            out_tensor, gen_telem = gen_result
+        else:
+            out_tensor, gen_telem = gen_result, {"mean_entropy": 0.0, "first_entropy": 0.0, "max_entropy": 0.0, "steps": 0}
+        out = out_tensor[0].tolist()
 
         gen_ids = out[len(prompt_ids) :]
         clean_gen: List[int] = []
@@ -430,8 +606,26 @@ class AnkaV2Engine:
             gen_fg = _fourgrams(clean_gen)
             grounding_4gram = (len(doc_fg & gen_fg) / float(len(gen_fg))) if gen_fg else 0.0
 
+        # 4. Üretim-sonrası epistemik denetim ve (koşul sağlanırsa) future_train kaydı
+        epistemic_dict: Optional[Dict[str, Any]] = None
+        if eff_epistemic and pre_signal is not None:
+            post_eval = self.epistemic_monitor.evaluate_post(
+                pre=pre_signal,
+                entropy_post=float(gen_telem.get("mean_entropy", 0.0)),
+                instruction=eff_instruction,
+                query=query,
+                doc_text=doc_text,
+                rag_collection=rag_hit.get("collection") if rag_hit else ("manual" if doc_text else None),
+                rag_score=float(rag_hit.get("score", 0.0)) if rag_hit else (1.0 if doc_text else 0.0),
+                morpheme_output=tags,
+                decompiled_text=response_text,
+                grounding_4gram=grounding_4gram,
+                force_record=record_epistemic,
+            )
+            epistemic_dict = post_eval.to_dict()
+
         elapsed = time.time() - t0
-        return {
+        result: Dict[str, Any] = {
             "query": query,
             "instruction": eff_instruction,
             "adapter": self.active_adapter or "base",
@@ -446,7 +640,14 @@ class AnkaV2Engine:
             "rag_score": round(float(rag_hit.get("score", 0.0)), 4) if rag_hit else None,
             "rag_doc_snippet": (doc_text[:280] if doc_text else None),
             "grounding_4gram_overlap": round(grounding_4gram, 4) if grounding_4gram is not None else None,
+            "fsm_enabled": eff_fsm,
+            "fsm_stats": fsm_proc.stats() if fsm_proc is not None else None,
+            "embedder_backend": self.embedder_backend,
+            "epistemic": epistemic_dict,
         }
+        if route_decision is not None:
+            result["route"] = route_decision.to_dict()
+        return result
 
     def close(self) -> None:
         for vm in self._memories.values():

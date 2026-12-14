@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from src.gateway.anka_v2_router import route_query
+from src.gateway.anka_v2_router import resolve_domain_collection, route_query
 from src.llm.anka_v2_engine import AnkaV2Engine
 
 
@@ -24,6 +24,14 @@ class AskRequest(BaseModel):
     use_rag: Optional[bool] = Field(
         default=None,
         description="None ise router belirler (hukukta açık); True/False ile zorlanabilir.",
+    )
+    use_fsm: Optional[bool] = Field(
+        default=None,
+        description="None ise motor varsayılanı (FSM açık); True/False ile zorlanabilir.",
+    )
+    epistemic_rag: bool = Field(
+        default=False,
+        description="True ise CuriosityEngine belirsizlik eşiğinde RAG'ı otonom tetikler.",
     )
     doc_text: Optional[str] = Field(default=None, max_length=4000)
     instruction: Optional[str] = Field(default=None, max_length=500)
@@ -187,7 +195,7 @@ loadHealth();
 
 def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
     """Verilen AnkaV2Engine örneği üzerine thread-safe FastAPI gateway kurar."""
-    app = FastAPI(title="Anka v2 Multi-Expert RAG Gateway", version="2.1.0")
+    app = FastAPI(title="Anka v2 Multi-Expert RAG Gateway", version="2.2.0")
     infer_lock = threading.Lock()
     started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -205,6 +213,7 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
         return {
             "status": "ok",
             "arch": "anka_v2",
+            "version": "2.2.0",
             "started_utc": started_utc,
             "checkpoint": engine.checkpoint_path,
             "device": str(engine.device),
@@ -212,8 +221,16 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
             "adapters": engine.adapter_names,
             "active_adapter": engine.active_adapter or "base",
             "rag_collections": engine.rag_collections,
-            "semantic_rag": engine._semantic_embedder is not None,
+            "semantic_rag": engine._semantic_embedder is not None or engine._biencoder is not None,
+            "embedder_backend": engine.embedder_backend,
+            "fsm_enabled": engine.use_fsm,
+            "epistemic_enabled": engine.use_epistemic,
+            "router_mode": "trimodal" if engine.router.has_neural_router else "morphological",
         }
+
+    @app.get("/api/epistemic/status")
+    def epistemic_status() -> Dict[str, Any]:
+        return engine.epistemic_monitor.status_dict()
 
     @app.get("/api/adapters")
     def list_adapters() -> Dict[str, Any]:
@@ -236,36 +253,41 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
 
     @app.post("/api/ask")
     def api_ask(req: AskRequest) -> Dict[str, Any]:
-        route = route_query(
-            req.query,
-            available_adapters=engine.adapter_names,
-            available_collections=engine.rag_collections,
-        )
-        if req.adapter == "auto":
-            chosen_adapter = route.adapter
-        elif req.adapter == "base" or req.adapter in engine.adapter_names:
-            chosen_adapter = req.adapter
-        else:
+        if req.adapter not in ("auto", "base") and req.adapter not in engine.adapter_names:
             raise HTTPException(
                 status_code=400,
                 detail=f"Geçersiz adaptör '{req.adapter}'. Mevcutlar: ['auto', 'base'] + {engine.adapter_names}",
             )
 
-        use_rag = req.use_rag if req.use_rag is not None else route.use_rag
-        # Seçilen uzmana özel koleksiyon mevcutsa onu hedefle
-        from src.gateway.anka_v2_router import DOMAIN_RAG_COLLECTION
-
-        preferred_col = DOMAIN_RAG_COLLECTION.get(chosen_adapter)
-        target_cols = (
-            [preferred_col]
-            if preferred_col and preferred_col in engine.rag_collections
-            else None
-        )
-        # Genel (base) koleksiyonda düşük skorlu alakasız belge enjeksiyonunu önle
-        # (RRF skoru > 0.58 için hem semantik dense hem morfolojik sparse uyumu gerekir)
-        min_score = 0.58 if (chosen_adapter == "base" and req.use_rag is None) else 0.0
-
         with infer_lock:
+            pre_sig = None
+            if engine.router.has_neural_router and engine.use_epistemic:
+                bare_ids, _ = engine._fit_rag_prompt(
+                    req.instruction or "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla.",
+                    req.query,
+                    None,
+                    max_new_tokens=req.max_new_tokens,
+                )
+                pre_sig = engine.epistemic_monitor.measure_pre(engine.model, bare_ids)
+
+            route = engine.router.route(
+                req.query,
+                available_adapters=engine.adapter_names,
+                available_collections=engine.rag_collections,
+                prompt_vec=pre_sig.prompt_hidden if pre_sig is not None else None,
+                merak_vec=pre_sig.q_merak if pre_sig is not None else None,
+            )
+            chosen_adapter = route.adapter if req.adapter == "auto" else req.adapter
+            use_rag = req.use_rag if req.use_rag is not None else route.use_rag
+
+            preferred_col = resolve_domain_collection(
+                chosen_adapter,
+                engine.rag_collections,
+                prefer_kristal=engine.router.prefer_kristal,
+            )
+            target_cols = [preferred_col] if preferred_col else None
+            min_score = 0.58 if (chosen_adapter == "base" and req.use_rag is None) else 0.0
+
             res = engine.ask(
                 query=req.query,
                 instruction=req.instruction,
@@ -279,6 +301,8 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
                 repetition_penalty=req.repetition_penalty,
                 no_repeat_ngram_size=req.no_repeat_ngram_size,
                 min_rag_score=min_score,
+                use_fsm=req.use_fsm,
+                epistemic_rag=req.epistemic_rag,
             )
         res["route"] = route.to_dict()
         return res
