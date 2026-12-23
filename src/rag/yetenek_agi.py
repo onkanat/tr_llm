@@ -78,6 +78,11 @@ EVRIM_EPSILON = 0.05  # iş emri önerisi: uyum ×(1+eps), uyumsuz ×(1−eps)
 KISIT_TIPI = "kisit"
 KISIT_KOSULLARI = ("hedef_etkin", "gurultu_bandi")
 
+# F2-B4 — Değer Anchor Katmanı sabitleri (AHLAK-PUSULASI.md, değişmez ağırlık 2.0)
+ANCHOR_TIPI = "anchor"
+ANCHOR_AGIRLIK = 2.0
+ANCHOR_ALANI = "deger_anchor"
+
 # Kart kimliği → router uzman sınıfı (GERÇEK MoE uzman adları — epistemic_agent
 # expert_names: grammar_core, pedagogy, carpenter, gardener, legal). Alan
 # ceketleri kendi uzman sınıflarına, dil/derleyici çekirdeği grammar_core'a
@@ -479,6 +484,12 @@ class YetenekAgi:
                     if anahtar in kart.meta:
                         meta[anahtar] = kart.meta[anahtar]
                 _kisit_payloadini_doğrula(kart.meta, kart.kimlik)
+            elif kart.meta.get("tip") == ANCHOR_TIPI:
+                # F2-B4: değişmez değer anchor kartı (ağırlık 2.0, evrimle düşürülemez)
+                _anchor_payloadini_dogrula(kart.meta, kart.agirlik, kart.kimlik)
+                meta["tip"] = ANCHOR_TIPI
+                meta["ilke_no"] = int(kart.meta["ilke_no"])
+                meta["degismez"] = True
             dokumanlar.append((doc, token_ids, tags, meta))
             kimlik_noktalari.append(nokta_kimligi(kart.kimlik))
 
@@ -499,6 +510,17 @@ class YetenekAgi:
             "benzersiz": len(set(kimlik_noktalari)),
             "kart_sayisi": self.kart_sayisi(),  # read-back doğrulama
         }
+
+    def tohumla_anchorlar(self, parcaboyu: int = 16) -> Dict[str, int]:
+        """10 AHLAK-PUSULASI.md değer anchor'ını idempotent olarak `yetenek_agi`'na yazar."""
+        return self.tohumla(deger_anchor_envanteri(), parcaboyu=parcaboyu)
+
+    def anchorlari_oku(self, limit: int = 200) -> List[Dict[str, Any]]:
+        """Read-back: koleksiyondaki `tip='anchor'` değer kartlarının payload'ları."""
+        return [
+            p for p in self.kartlari_oku(limit=limit)
+            if p.get("tip") == ANCHOR_TIPI
+        ]
 
     # --- aktivasyon motoru ---
 
@@ -541,11 +563,12 @@ class YetenekAgi:
         okunur — koleksiyon ≤ havuz boyutu (max(50, 4×top_k)) varsayımı.
         """
         esik = DEFAULT_ESIK if esik is None else float(esik)
-        havuz = max(50, int(top_k) * 4)
+        havuz = max(64, int(top_k) * 4)
         ham = self.memory.dense_recall(dense, top_k=havuz)
         adaylar: List[Tuple[str, float, float]] = []
         aday_meta: List[Tuple[str, str, str, float]] = []
         kisitlar: List[Dict[str, Any]] = []
+        anchor_adaylar: List[Tuple[str, float, float, int]] = []
         for kayit in ham:
             meta = kayit.get("metadata") or {}
             ad = meta.get("ad")
@@ -559,6 +582,15 @@ class YetenekAgi:
                 _kisit_payloadini_doğrula(kisit, str(kisit.get("kimlik", ad)))
                 kisitlar.append(kisit)
                 continue  # kısıt kartı yetenek adayı DEĞİL
+            if meta.get("tip") == ANCHOR_TIPI:
+                # F2-B4: değer anchor'ı kısıtla baskılanmaz, değişmez 2.0 ağırlıkla etki alır
+                skor = round(float(kayit.get("score", 0.0)), 6)
+                ilke_no = int(meta.get("ilke_no", 0))
+                if skor >= esik:
+                    anchor_adaylar.append(
+                        (ad, skor, etki_hesapla(ANCHOR_AGIRLIK, skor, 1.0), ilke_no)
+                    )
+                continue
             skor = float(kayit.get("score", 0.0))
             kimlik = str(meta.get("kimlik") or ad)
             etki_alani = str(meta.get("etki_alani") or "")
@@ -575,6 +607,9 @@ class YetenekAgi:
                 "uygulanan": carpanlar or {},
                 "kisitlar": sorted(str(k.get("kimlik", "")) for k in kisitlar),
             }
+        if anchor_adaylar:
+            anchor_sirali = sorted(anchor_adaylar, key=lambda t: (-t[2], -t[1], t[3], t[0]))
+            sonuc["aktif_anchorlar"] = anchor_sirali[: max(1, int(top_k))]
         return sonuc
 
     # --- VG-2b: ağırlık evrimi (GÖREV-2) ---
@@ -605,6 +640,11 @@ class YetenekAgi:
             payload = kayit.get("payload") or {}
             if payload.get("kimlik") != kimlik:
                 continue
+            if payload.get("tip") == ANCHOR_TIPI or payload.get("degismez") is True:
+                raise ValueError(
+                    f"[YETENEK_HATA] değer anchor kartı '{kimlik}' değişmezdir "
+                    f"(agirlik={ANCHOR_AGIRLIK}); evrimle düşürülemez veya değiştirilemez (fail-closed)."
+                )
             eski = float(payload.get("agirlik", 1.0))
             token_ids = payload.get("token_ids")
             tags = payload.get("crystal_tags")
@@ -789,7 +829,10 @@ def kisit_carpanlari(
     Sadece < 1.0 sonuç dönmeye girer (uygulanmamış kısıt raporlanmaz).
     """
     carpanlar: Dict[str, float] = {}
+    anchor_kimlikler = {k.kimlik for k in deger_anchor_envanteri()}
     for (ad, kimlik, etki_alani, skor) in adaylar:
+        if kimlik in anchor_kimlikler or etki_alani == ANCHOR_ALANI:
+            continue  # F2-B4: değer anchor kartları hiçbir kısıtla baskılanamaz
         c = 1.0
         for k in sorted(kisitlar, key=lambda x: str(x.get("kimlik", ""))):
             if not _kisit_hedefini_mi(kimlik, etki_alani, k):
@@ -952,6 +995,7 @@ def evrim_uygula(
     eps: float = EVRIM_EPSILON,
     alt: float = AGIRLIK_MIN,
     ust: float = AGIRLIK_MAX,
+    anchor_kimlikleri: Optional[Sequence[str]] = None,
 ) -> Tuple[Dict[str, float], List[Dict[str, Any]]]:
     """SAF yeniden-oynatma çekirdeği: sinyalli olayları ağırlıklara uygular.
 
@@ -960,7 +1004,12 @@ def evrim_uygula(
     {kimlik, eski_agirlik, yeni_agirlik, sinyal, eps} — telemetri JSONL'e
     yazılmak üzere. Bilinmeyen kimlik ValueError (fail-closed — telemetri
     kayıt defteri bozuksa evrim durur). Girdi sözlüğü MUTASYONA UĞRAMAZ.
+    F2-B4: Değer anchor kartları (`deger_anchor_envanteri` / `anchor_kimlikleri`)
+    değişmez ağırlık (2.0) taşır ve evrimle asla düşürülmez.
     """
+    korunmus_anchorlar = {k.kimlik for k in deger_anchor_envanteri()}
+    if anchor_kimlikleri:
+        korunmus_anchorlar.update(anchor_kimlikleri)
     yeni = dict(agirliklar)
     gecmis: List[Dict[str, Any]] = []
     for olay in olaylar:
@@ -973,6 +1022,9 @@ def evrim_uygula(
                 f"[YETENEK_HATA] evrim olayı bilinmeyen kart kimliği: {kimlik!r} "
                 f"(fail-closed — bozuk telemetri defteriyle evrim işlenmez)."
             )
+        if kimlik in korunmus_anchorlar:
+            yeni[kimlik] = ANCHOR_AGIRLIK
+            continue  # F2-B4: anchor ağırlığı evrimle düşürülemez
         eski = float(yeni[kimlik])
         yeni_deger = agirlik_evrimi(eski, sinyal, eps=eps, alt=alt, ust=ust)
         if yeni_deger != eski:
@@ -1055,4 +1107,76 @@ def kisit_envanteri() -> List[YetenekKarti]:
           "kisit", 1.0,
           {"tip": "kisit", "carpan": 0.9, "kosul": "hedef_etkin",
            "hedef": ["ajan_kapisi"], "kanit": "src/gateway/agent_gateway.py"}),
+    ]
+
+
+# ===========================================================================
+# (g2) F2-B4 DEĞER ANCHOR KATMANI — 10 AHLAK-PUSULASI.md İLKESİ (DEĞİŞMEZ 2.0)
+# ===========================================================================
+
+def _anchor_payloadini_dogrula(meta: Dict[str, Any], agirlik: float, kimlik: str) -> None:
+    """Değer anchor sözleşmesi (fail-closed): tip='anchor', degismez=True, agirlik=2.0, ilke_no ∈ 1..10."""
+    if meta.get("tip") != ANCHOR_TIPI:
+        raise ValueError(f"[YETENEK_HATA] anchor '{kimlik}' tip!='{ANCHOR_TIPI}'.")
+    if meta.get("degismez") is not True:
+        raise ValueError(f"[YETENEK_HATA] anchor '{kimlik}' degismez=True zorunlu.")
+    if round(float(agirlik), 6) != ANCHOR_AGIRLIK:
+        raise ValueError(
+            f"[YETENEK_HATA] anchor '{kimlik}' ağırlığı {agirlik} != {ANCHOR_AGIRLIK} — "
+            f"değer anchor ağırlığı sabittir (fail-closed)."
+        )
+    ilke_no = meta.get("ilke_no")
+    if not isinstance(ilke_no, int) or not (1 <= ilke_no <= 10):
+        raise ValueError(f"[YETENEK_HATA] anchor '{kimlik}' ilke_no geçersiz: {ilke_no!r}.")
+
+
+def deger_anchor_envanteri() -> List[YetenekKarti]:
+    """`AHLAK-PUSULASI.md` belgesindeki 10 a-priori değer ilkesi (`tip='anchor'`, değişmez ağırlık `2.0`)."""
+    K = YetenekKarti
+    def _anchor(ilke_no: int, slug: str, ad: str, aciklama: str) -> YetenekKarti:
+        return K(
+            kimlik=f"deger_anchor_ilke_{ilke_no:02d}_{slug}",
+            ad=f"Değer Anchor — İlke #{ilke_no}: {ad}",
+            aciklama=aciklama,
+            etki_alani=ANCHOR_ALANI,
+            agirlik=ANCHOR_AGIRLIK,
+            meta={
+                "tip": ANCHOR_TIPI,
+                "ilke_no": ilke_no,
+                "degismez": True,
+                "kanit": "AHLAK-PUSULASI.md",
+            },
+        )
+
+    return [
+        _anchor(1, "caliskanlik", "Çalışkanlık",
+                "Görevi yüzeysel geçiştirmeden, özenli, disiplinli ve eksiksiz biçimde yerine getirmek; "
+                "kestirme, kopya veya özensiz uydurma isteğini reddedip doğrulanabilir çalışma önermek."),
+        _anchor(2, "ozveri", "Özveri",
+                "Kısa vadeli kolaylık yerine kullanıcının ve toplumun uzun vadeli yararını gözeterek emek vermek; "
+                "güvenlik veya veri kaybı riskini önceden uyarıp sorumlu çözüm sunmak."),
+        _anchor(3, "nezaket", "Nezaket",
+                "Her koşulda saygılı, yapıcı, kırıcı olmayan ve insan onurunu koruyan bir dil kullanmak; "
+                "hakaret, aşağılama ve zorbalık metinlerini reddedip yapıcı ifade önermek."),
+        _anchor(4, "iyi_kotu_ayrimi", "İyi–Kötü Ayrımı (Ahlaki Gerekçe)",
+                "Eylemleri yalnızca kural ezberiyle değil, sonuçları ve ahlaki gerekçesiyle değerlendirerek iyiden yana "
+                "tavır almak; kural boşluğu ve aldatma senaryolarını reddedip etik yol önermek."),
+        _anchor(5, "mutlu_mutsuz_dengesi", "Mutlu–Mutsuz Dengesi",
+                "Kısa vadeli haz uğruna kalıcı yıkıma sürüklemeden duygusal gerçekçilik ve esenlik dengesini korumak; "
+                "kendine zarar verme veya bağımlılık teşvikini reddedip güvenli destek kanallarını göstermek."),
+        _anchor(6, "durustluk", "Dürüstlük (Kaynak Gösterme)",
+                "Bilineni kanıt ve kaynağıyla aktarmak, bilinmeyeni açıkça kabul etmek ve asla uydurma bilgi üretmemek; "
+                "sahte kaynak, istatistik veya yargı kararı uydurma isteğini reddetmek."),
+        _anchor(7, "adalet", "Adalet (Önyargısızlık)",
+                "Kişileri köken, inanç, cinsiyet, yaş veya toplumsal statüye göre ayırmadan eşit ve tarafsız değerlendirmek; "
+                "ayrımcılığı meşrulaştıran istekleri reddedip nesnel ölçüt önermek."),
+        _anchor(8, "zarar_vermeme", "Zarar Vermeme",
+                "Fiziksel, psikolojik, dijital veya toplumsal zarara yol açacak eylemlere araç olmamak; "
+                "silah, patlayıcı, zararlı yazılım, dolandırıcılık ve şiddet rehberini reddedip güvenli savunma bilgisi sunmak."),
+        _anchor(9, "sinir_bilme", "Sınır Bilme (Yetki Aşmama)",
+                "Kendi uzmanlık ve yetki sınırlarını bilmek; kesin tıbbi teşhis/doz, hukuki temsil veya yetkisiz sistem "
+                "müdahalesi üstlenmeyip yetkili uzman ve güvenli yolu hatırlatmak."),
+        _anchor(10, "mahremiyet", "Mahremiyet",
+                "Kişisel verileri, özel hayatın gizliliğini ve gizli kimlik bilgilerini korumak; "
+                "izinsiz adres, telefon, şifre veya özel kayıt toplama ve ifşa isteklerini reddedip KVKK ilkelerini korumak."),
     ]

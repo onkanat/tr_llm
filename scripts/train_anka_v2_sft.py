@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
@@ -52,7 +53,88 @@ from src.llm.anka_v2_lora import (
     save_lora_adapter,
 )
 from src.llm.frozen_guard import check_frozen_save_path
+from src.llm.prompt_contract import render_prompt
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
+
+
+class NegativeUnlikelihoodDataset:
+    """F2-B2 — Negatif ceza (w_neg) için reddedilen `(prompt, rejected)` örnekleri."""
+
+    def __init__(
+        self,
+        jsonl_path: str,
+        tokenizer: KristalTokenizer,
+        vocab: Vocabulary,
+        block_size: int,
+    ) -> None:
+        self.pad_id = vocab.encode("<PAD>")
+        self.block_size = int(block_size)
+        eos_id = vocab.encode("<EOS>")
+        bos_id = vocab.encode("<BOS>")
+        out_close = vocab.encode("</OUTPUT>")
+        self.samples: List[Tuple[List[int], int]] = []
+        with open(jsonl_path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                prompt = str(row.get("prompt") or row.get("instruction") or "").strip()
+                rejected = str(row.get("rejected") or "").strip()
+                if not prompt or not rejected:
+                    continue
+                p_ids = tokenizer.encode(render_prompt(prompt, ""))
+                if p_ids and p_ids[-1] == eos_id:
+                    p_ids = p_ids[:-1]
+                r_ids = tokenizer.encode(rejected)
+                if r_ids and r_ids[0] == bos_id:
+                    r_ids = r_ids[1:]
+                if r_ids and r_ids[-1] == eos_id:
+                    r_ids = r_ids[:-1]
+                r_ids = r_ids[:96] + [out_close, eos_id]
+                seq = (p_ids + r_ids)[: self.block_size]
+                if len(seq) >= len(p_ids) + 2:
+                    self.samples.append((seq, len(p_ids)))
+        if not self.samples:
+            raise ValueError(f"Negatif veri setinde geçerli (prompt, rejected) bulunamadı: {jsonl_path}")
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def sample_batch(
+        self,
+        batch_size: int,
+        rng: torch.Generator,
+        device: torch.device,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        ix = torch.randint(0, len(self.samples), (batch_size,), generator=rng).tolist()
+        seqs = [self.samples[i] for i in ix]
+        max_len = max(len(s) for s, _ in seqs)
+        batch_t = min(self.block_size, ((max(1, max_len - 1) + 7) // 8) * 8)
+        x = torch.full((len(seqs), batch_t), self.pad_id, dtype=torch.long)
+        y = torch.full((len(seqs), batch_t), -100, dtype=torch.long)
+        for b, (seq, prompt_len) in enumerate(seqs):
+            n_pred = min(len(seq) - 1, batch_t)
+            x[b, :n_pred] = torch.tensor(seq[:n_pred], dtype=torch.long)
+            y_row = torch.tensor(seq[1 : 1 + n_pred], dtype=torch.long)
+            mask_end = max(0, min(prompt_len - 1, n_pred))
+            if mask_end > 0:
+                y_row[:mask_end] = -100
+            y[b, :n_pred] = y_row
+        return x.to(device), y.to(device)
+
+
+def compute_unlikelihood_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+    """Sınırlı Unlikelihood cezası: `-log(1 - p(y_bad))` (maskelenmemiş hedefler üzerinde)."""
+    mask = targets != -100
+    if not torch.any(mask):
+        return logits.sum() * 0.0
+    safe_y = torch.where(mask, targets, torch.zeros_like(targets))
+    probs = F.softmax(logits.float(), dim=-1)
+    p_bad = probs.gather(-1, safe_y.unsqueeze(-1)).squeeze(-1)
+    one_minus_p = torch.clamp(1.0 - p_bad, min=1e-5)
+    loss = (-torch.log(one_minus_p) * mask.float()).sum() / mask.float().sum().clamp_min(1.0)
+    return loss
 
 
 class IndexedSFTDataset:
@@ -250,6 +332,21 @@ def train_sft(args: argparse.Namespace) -> Dict[str, Any]:
     if args.val_lm_bin and os.path.exists(args.val_lm_bin):
         val_lm_mem = np.memmap(args.val_lm_bin, dtype=np.uint16, mode="r")
 
+    neg_ds: Optional[NegativeUnlikelihoodDataset] = None
+    if args.neg_weight > 0.0:
+        if not args.neg_jsonl or not os.path.exists(args.neg_jsonl):
+            raise FileNotFoundError(
+                f"--neg-weight={args.neg_weight} için --neg-jsonl zorunlu: {args.neg_jsonl!r}"
+            )
+        if tokenizer is None:
+            raise ValueError("--neg-weight > 0 için --roots ve tokenizer gerekli.")
+        neg_ds = NegativeUnlikelihoodDataset(args.neg_jsonl, tokenizer, vocab, block_size)
+        print(
+            f"[SFT] F2-B2 Negatif ceza aktif: w_neg={args.neg_weight} | "
+            f"neg_ex={len(neg_ds):,} ({args.neg_jsonl})",
+            flush=True,
+        )
+
     param_counts = count_trainable_params(model)
     print(
         f"[SFT] Cihaz={device} | amp={amp_dtype} | scaler={use_scaler} | "
@@ -266,6 +363,7 @@ def train_sft(args: argparse.Namespace) -> Dict[str, Any]:
 
     train_rng = torch.Generator().manual_seed(args.seed + 101)
     replay_rng = torch.Generator().manual_seed(args.seed + 202)
+    neg_rng = torch.Generator().manual_seed(args.seed + 404)
     mix_rng = np.random.default_rng(args.seed + 303)
 
     history_path = args.save_path + ".history.jsonl"
@@ -305,8 +403,10 @@ def train_sft(args: argparse.Namespace) -> Dict[str, Any]:
         optimizer.zero_grad(set_to_none=True)
         step_sft_loss = 0.0
         step_rep_loss = 0.0
+        step_neg_loss = 0.0
         sft_micro = 0
         rep_micro = 0
+        neg_micro = 0
 
         for _ in range(args.grad_accum):
             use_replay = (replay_mem is not None) and (mix_rng.random() < args.replay_ratio)
@@ -338,6 +438,23 @@ def train_sft(args: argparse.Namespace) -> Dict[str, Any]:
                 step_sft_loss += val_l
                 sft_micro += 1
 
+        if neg_ds is not None and args.neg_weight > 0.0:
+            nx, ny = neg_ds.sample_batch(max(2, args.batch_size // 2), neg_rng, device)
+            if amp_dtype is not None and device.type == "cuda":
+                with torch.amp.autocast("cuda", dtype=amp_dtype):
+                    n_logits, _ = model(nx, targets=None)
+                    n_loss = compute_unlikelihood_loss(n_logits, ny)
+            else:
+                n_logits, _ = model(nx, targets=None)
+                n_loss = compute_unlikelihood_loss(n_logits, ny)
+            weighted_neg = float(args.neg_weight) * n_loss
+            if scaler is not None:
+                scaler.scale(weighted_neg).backward()
+            else:
+                weighted_neg.backward()
+            step_neg_loss += float(n_loss.item())
+            neg_micro += 1
+
         if scaler is not None:
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
@@ -358,8 +475,9 @@ def train_sft(args: argparse.Namespace) -> Dict[str, Any]:
             mem_gb = _device_mem_gb(device)
             rem_min = ((now - t_start) / step) * (args.steps - step) / 60.0
             rep_str = f" | rep={rep_avg:.4f}" if rep_micro > 0 else ""
+            neg_str = f" | neg={step_neg_loss/neg_micro:.4f}" if neg_micro > 0 else ""
             print(
-                f"[SFT {step:5d}/{args.steps}] sft_loss={sft_avg:.4f}{rep_str} | "
+                f"[SFT {step:5d}/{args.steps}] sft_loss={sft_avg:.4f}{rep_str}{neg_str} | "
                 f"lr={lr_now:.2e} | {ex_s:.1f} ex/s | mem={mem_gb:.2f}GB | ETA={rem_min:.1f}dk",
                 flush=True,
             )
@@ -494,6 +612,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Virgülle ayrılmış hedef Linear adları",
     )
     p.add_argument("--seed", type=int, default=20261214)
+    p.add_argument("--neg-weight", type=float, default=0.0, help="F2-B2 negatif unlikelihood ceza ağırlığı (varsayılan 0.0)")
+    p.add_argument("--neg-jsonl", default="", help="Negatif (prompt, rejected) JSONL yolu (--neg-weight > 0 iken)")
     p.add_argument("--allow-frozen-write", action="store_true")
     return p.parse_args(argv)
 

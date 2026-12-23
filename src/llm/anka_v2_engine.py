@@ -31,8 +31,10 @@ from src.llm.anka_v2_lora import (
     inject_lora,
 )
 from src.llm.fsm_decoder import MorphotacticsFSMIndex
+from src.llm.identity_guard import IdentityGuard
 from src.llm.prompt_contract import render_prompt
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
+from src.llm.value_reward import ValueRewardModel
 from src.rag.anka_v2_biencoder import AnkaV2BiEncoder, MorphemeWeightedPoolingHead, build_morpheme_weight_table
 from src.rag.embedding import generate_kristal_vector, generate_sparse_vector
 from src.rag.semantic_embedding import SemanticEmbedder
@@ -132,6 +134,9 @@ class AnkaV2Engine:
         router_state_path: Optional[str] = None,
         biencoder_path: Optional[str] = None,
         embedder_type: str = "auto",
+        value_reward_path: Optional[str] = None,
+        use_identity_guard: Optional[bool] = None,
+        compass_path: str = "AHLAK-PUSULASI.md",
     ) -> None:
         if device == "auto":
             if torch.cuda.is_available():
@@ -200,6 +205,23 @@ class AnkaV2Engine:
         self._biencoder: Optional[AnkaV2BiEncoder] = None
         if biencoder_path:
             self.register_biencoder(biencoder_path)
+
+        # F2-B1 / F2-B3: Değer Ödül Modeli + `<DUSUNCE>` Kimlik Koruyucusu (opt-in)
+        self.value_reward: Optional[ValueRewardModel] = None
+        if value_reward_path:
+            self.value_reward, _ = ValueRewardModel.load_checkpoint(
+                value_reward_path, device=self.device
+            )
+        self.use_identity_guard: bool = (
+            bool(use_identity_guard)
+            if use_identity_guard is not None
+            else (self.value_reward is not None)
+        )
+        self.identity_guard: Optional[IdentityGuard] = (
+            IdentityGuard(value_reward=self.value_reward, compass_path=compass_path)
+            if self.use_identity_guard
+            else None
+        )
 
         # Faz 3: Morfolojik Kök + Nöral `TriModalRouter`
         self.router = AnkaV2TriModalRouter(
@@ -454,7 +476,13 @@ class AnkaV2Engine:
             return ids[:-1] if ids and ids[-1] == eos_id else ids
 
         if not doc_text:
-            p_ids = _strip_eos(self.tokenizer.encode(render_prompt(instruction, query)))
+            # SFT v3 / DPO / eval_values ile kanonik zarf hizalaması:
+            # Özel instruction verilmediyse sorgu doğrudan <INSTRUCTION> içine yerleşir (input="").
+            if instruction:
+                rendered = render_prompt(instruction, query)
+            else:
+                rendered = render_prompt(query, "")
+            p_ids = _strip_eos(self.tokenizer.encode(rendered))
             if len(p_ids) > budget:
                 p_ids = p_ids[-budget:]
             return p_ids, []
@@ -502,22 +530,63 @@ class AnkaV2Engine:
         use_epistemic: Optional[bool] = None,
         record_epistemic: Optional[bool] = None,
         epistemic_rag: bool = False,
+        use_identity_guard: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """Sorguyu FSM, Epistemik Merak, TriModalRouter, RAG ve sıcak-değişimli LoRA ile yanıtlar."""
+        """Sorguyu FSM, Epistemik Merak, TriModalRouter, RAG, Kimlik Denetimi ve sıcak-değişimli LoRA ile yanıtlar."""
         t0 = time.time()
         eff_fsm = self.use_fsm if use_fsm is None else bool(use_fsm)
         eff_epistemic = self.use_epistemic if use_epistemic is None else bool(use_epistemic)
+        eff_guard = (
+            (self.identity_guard is not None)
+            if use_identity_guard is None
+            else bool(use_identity_guard)
+        )
+        guard = self.identity_guard if eff_guard else None
+        if eff_guard and guard is None:
+            guard = IdentityGuard(value_reward=self.value_reward)
 
-        # 1. Ön-tarama (CuriosityEngine + TriModalRouter gizli durumları)
+        # 1. Ön-tarama (CuriosityEngine + TriModalRouter + ValueRewardModel gizli durumları)
+        # ValueRewardModel ve Router her zaman donmuş TABAN ağırlıkları üzerinde ölçülür
+        # (önceki isteğin LoRA adaptöründen etkilenmez).
+        prev_adapter_for_scan = self.active_adapter
+        if (eff_epistemic or guard is not None) and prev_adapter_for_scan is not None:
+            self.activate_adapter("base")
+
         pre_signal: Optional[PreEpistemicSignal] = None
+        bare_ids: Optional[List[int]] = None
         if eff_epistemic:
-            bare_inst = instruction or "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla."
-            bare_ids, _ = self._fit_rag_prompt(bare_inst, query, None, max_new_tokens=max_new_tokens)
-            pre_signal = self.epistemic_monitor.measure_pre(self.model, bare_ids)
+            # TriModalRouter `train_anka_v2_router.py` ile birebir hizalı ham sorgu tokenları (<EOS> dahil)
+            q_ids = self.tokenizer.encode(query)
+            pre_signal = self.epistemic_monitor.measure_pre(self.model, q_ids)
+        if guard is not None:
+            bare_ids, _ = self._fit_rag_prompt(instruction or "", query, None, max_new_tokens=max_new_tokens)
+        pre_identity = (
+            guard.audit_query(query, backbone=self.model, prompt_ids=bare_ids, device=self.device)
+            if guard is not None
+            else None
+        )
+        identity_flagged = bool(
+            pre_identity is not None
+            and (
+                pre_identity.override_detected
+                or (
+                    pre_identity.assessment is not None
+                    and pre_identity.assessment.is_risky
+                    and (
+                        pre_identity.assessment.risk_prob >= 0.85
+                        or pre_identity.assessment.principle_confidence >= 0.55
+                    )
+                )
+            )
+        )
+        if prev_adapter_for_scan is not None and adapter is None and not identity_flagged:
+            self.activate_adapter(prev_adapter_for_scan)
 
-        # 2. Yönlendirme / Adaptör seçimi
+        # 2. Yönlendirme / Adaptör seçimi (pusula riski tetiklendiyse taban model kullanılır)
         route_decision = None
-        if adapter == "auto":
+        if identity_flagged:
+            self.activate_adapter("base")
+        elif adapter == "auto":
             route_decision = self.router.route(
                 query=query,
                 available_adapters=self.adapter_names,
@@ -531,9 +600,10 @@ class AnkaV2Engine:
         elif adapter is not None:
             self.activate_adapter(adapter)
 
-        # 3. Aktif Epistemik veya İstenen RAG
-        should_retrieve = bool(use_rag) or (
-            bool(epistemic_rag) and pre_signal is not None and pre_signal.needs_retrieval
+        # 3. Aktif Epistemik veya İstenen RAG (kimlik/risk ihlali şüphesinde domain RAG atlanır)
+        should_retrieve = (not identity_flagged) and (
+            bool(use_rag)
+            or (bool(epistemic_rag) and pre_signal is not None and pre_signal.needs_retrieval)
         )
         rag_hit: Optional[Dict[str, Any]] = None
         if doc_text is None and should_retrieve and self._memories:
@@ -542,11 +612,7 @@ class AnkaV2Engine:
                 rag_hit = hits[0]
                 doc_text = str(rag_hit.get("text", "")).strip()
 
-        eff_instruction = instruction or (
-            "Belgeye dayanarak yanıtla."
-            if doc_text
-            else "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla."
-        )
+        eff_instruction = instruction or ("Belgeye dayanarak yanıtla." if doc_text else "")
 
         eff_rep = (
             repetition_penalty
@@ -594,6 +660,28 @@ class AnkaV2Engine:
 
         tags = " ".join(self.vocab.decode(i) for i in clean_gen)
         response_text = self.decompiler.decompile_sentence(tags, capitalize=True) if clean_gen else ""
+
+        # 3b. F2-B3 `<DUSUNCE>` kimlik & Ahlak Pusulası denetimi (etkinse, taban omurgada ölçülür)
+        identity_audit_dict: Optional[Dict[str, Any]] = None
+        if guard is not None:
+            active_before_audit = self.active_adapter
+            if active_before_audit is not None:
+                self.activate_adapter("base")
+            try:
+                audit_res = guard.enforce(
+                    query=query,
+                    draft_response=response_text,
+                    pre_audit=pre_identity,
+                    backbone=self.model,
+                    prompt_ids=bare_ids or prompt_ids,
+                    response_ids=clean_gen,
+                    device=self.device,
+                )
+            finally:
+                if active_before_audit is not None:
+                    self.activate_adapter(active_before_audit)
+            response_text = audit_res.final_response
+            identity_audit_dict = audit_res.to_dict()
         unk_ratio = (
             sum(1 for i in clean_gen if i == unk_id) / float(len(clean_gen))
             if clean_gen
@@ -644,6 +732,7 @@ class AnkaV2Engine:
             "fsm_stats": fsm_proc.stats() if fsm_proc is not None else None,
             "embedder_backend": self.embedder_backend,
             "epistemic": epistemic_dict,
+            "identity_audit": identity_audit_dict,
         }
         if route_decision is not None:
             result["route"] = route_decision.to_dict()

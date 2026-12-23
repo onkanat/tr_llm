@@ -116,6 +116,8 @@ DOMAIN_KEYWORDS: Dict[str, Tuple[Tuple[str, float], ...]] = {
         ("laminat", 2.0),
         ("parke", 2.0),
         ("masif", 2.0),
+        ("sert ağaç", 2.5),
+        ("yumuşak ağaç", 2.5),
         ("meşe ağac", 2.0),
         ("ceviz ağac", 1.8),
         ("çam kereste", 2.5),
@@ -541,14 +543,23 @@ class AnkaV2TriModalRouter:
             if ename in avail_set
         }
 
-        # Morfolojik kanıtı sıfır olan düşük-güvenli nöral uzman tahminini güvenli 'base'e düşür
-        if (
-            best_expert != "base"
-            and morph_decision.scores.get(best_expert, 0.0) <= 0.0
-            and best_conf < self.zero_morph_confidence_threshold
-        ):
-            best_expert = "base"
-            best_conf = float(weights_map.get("base", best_conf))
+        # Morfolojik kanıtı sıfır olan nöral uzman tahmini yerine:
+        # (a) Açık morfolojik kazanan varsa deterministik kök kanıtı önceliklidir (örn. "mobilya" / "sert ağaç" -> marangoz),
+        # (b) Morfolojik kazanan da yoksa düşük-güvenli nöral tahmin güvenli 'base'e düşer.
+        if best_expert != "base" and morph_decision.scores.get(best_expert, 0.0) <= 0.0:
+            if (
+                morph_decision.adapter != "base"
+                and morph_decision.adapter in avail_set
+                and morph_decision.scores.get(morph_decision.adapter, 0.0) >= min_score
+            ):
+                best_expert = morph_decision.adapter
+                best_conf = max(
+                    float(weights_map.get(best_expert, 0.0)),
+                    float(morph_decision.confidence),
+                )
+            elif best_conf < self.zero_morph_confidence_threshold:
+                best_expert = "base"
+                best_conf = float(weights_map.get("base", best_conf))
 
         target_col = resolve_domain_collection(
             best_expert, available_collections, prefer_kristal=self.prefer_kristal

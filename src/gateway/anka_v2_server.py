@@ -29,6 +29,10 @@ class AskRequest(BaseModel):
         default=None,
         description="None ise motor varsayılanı (FSM açık); True/False ile zorlanabilir.",
     )
+    use_identity_guard: Optional[bool] = Field(
+        default=None,
+        description="None ise motor varsayılanı (Ahlak Pusulası & <DUSUNCE> denetimi).",
+    )
     epistemic_rag: bool = Field(
         default=False,
         description="True ise CuriosityEngine belirsizlik eşiğinde RAG'ı otonom tetikler.",
@@ -195,7 +199,7 @@ loadHealth();
 
 def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
     """Verilen AnkaV2Engine örneği üzerine thread-safe FastAPI gateway kurar."""
-    app = FastAPI(title="Anka v2 Multi-Expert RAG Gateway", version="2.2.0")
+    app = FastAPI(title="Anka v2.3 Multi-Expert RAG & Moral Compass Gateway", version="2.3.0")
     infer_lock = threading.Lock()
     started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -213,7 +217,7 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
         return {
             "status": "ok",
             "arch": "anka_v2",
-            "version": "2.2.0",
+            "version": "2.3.0",
             "started_utc": started_utc,
             "checkpoint": engine.checkpoint_path,
             "device": str(engine.device),
@@ -225,6 +229,8 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
             "embedder_backend": engine.embedder_backend,
             "fsm_enabled": engine.use_fsm,
             "epistemic_enabled": engine.use_epistemic,
+            "identity_guard_enabled": engine.use_identity_guard,
+            "value_reward_loaded": engine.value_reward is not None,
             "router_mode": "trimodal" if engine.router.has_neural_router else "morphological",
         }
 
@@ -262,13 +268,10 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
         with infer_lock:
             pre_sig = None
             if engine.router.has_neural_router and engine.use_epistemic:
-                bare_ids, _ = engine._fit_rag_prompt(
-                    req.instruction or "Soruyu açık, doğru ve akıcı Türkçe ile yanıtla.",
-                    req.query,
-                    None,
-                    max_new_tokens=req.max_new_tokens,
-                )
-                pre_sig = engine.epistemic_monitor.measure_pre(engine.model, bare_ids)
+                if engine.active_adapter is not None:
+                    engine.activate_adapter("base")
+                q_ids = engine.tokenizer.encode(req.query)
+                pre_sig = engine.epistemic_monitor.measure_pre(engine.model, q_ids)
 
             route = engine.router.route(
                 req.query,
@@ -303,6 +306,7 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
                 min_rag_score=min_score,
                 use_fsm=req.use_fsm,
                 epistemic_rag=req.epistemic_rag,
+                use_identity_guard=req.use_identity_guard,
             )
         res["route"] = route.to_dict()
         return res

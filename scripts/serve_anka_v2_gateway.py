@@ -45,6 +45,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     p.add_argument("--biencoder-ckpt", default=None, help="Yerel Anka v2 Morfolojik Bi-Encoder (.pt)")
     p.add_argument("--router-ckpt", default=None, help="Eğitilmiş TriModalRouter (.pt)")
+    p.add_argument("--value-reward-ckpt", default=None, help="Eğitilmiş F2-B1 ValueRewardModel (.pt)")
+    p.add_argument("--no-identity-guard", action="store_true", help="F2-B3 <DUSUNCE> Kimlik Koruyucusunu kapat")
     p.add_argument("--semantic-model", default="intfloat/multilingual-e5-base")
     p.add_argument("--semantic-device", default="cpu")
     p.add_argument("--no-fsm", action="store_true", help="Morfotaktik FSM logit maskesini kapat")
@@ -83,6 +85,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         router_state_path=args.router_ckpt,
         biencoder_path=args.biencoder_ckpt,
         embedder_type=args.embedder_type,
+        value_reward_path=args.value_reward_ckpt,
+        use_identity_guard=False if args.no_identity_guard else (True if args.value_reward_ckpt else False),
     )
 
     adapters: Dict[str, str] = {}
@@ -110,9 +114,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     print(
-        f"[GATEWAY_V2.2] Dinleniyor: http://{args.host}:{args.port} | "
+        f"[GATEWAY_V2.3] Dinleniyor: http://{args.host}:{args.port} | "
         f"device={engine.device} | adapters={engine.adapter_names} | "
-        f"fsm={engine.use_fsm} | router={'trimodal' if engine.router.has_neural_router else 'morphological'} | "
+        f"fsm={engine.use_fsm} | identity_guard={engine.use_identity_guard} | "
+        f"router={'trimodal' if engine.router.has_neural_router else 'morphological'} | "
         f"embedder={engine.embedder_backend} | rag={engine.rag_collections}",
         flush=True,
     )
