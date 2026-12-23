@@ -191,6 +191,11 @@ def evaluate_dpo(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Anka v2 Sıfır-Ek-VRAM LoRA-DPO + Merge Eğitimi")
     parser.add_argument("--init-from", required=True, help="Taban Anka v2 SFT checkpoint")
+    parser.add_argument(
+        "--init-lora",
+        default="",
+        help="Mevcut domain LoRA checkpoint'inden devam et (π_ref = taban + init_lora)",
+    )
     parser.add_argument("--dpo-jsonl", default="data/pedagogy/refusal_dpo_tokenized.jsonl")
     parser.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json")
     parser.add_argument("--save-lora", default="data/anka_v2/anka_v2_dpo_lora.pt")
@@ -266,11 +271,21 @@ def main() -> None:
     model, base_meta = AnkaV2Model.load_checkpoint(args.init_from, device=device)
     block_size = int(getattr(model.config, "block_size", 512))
 
-    lora_cfg = LoRAConfig(r=args.lora_r, alpha=args.lora_alpha, dropout=args.lora_dropout)
-    inject_lora(model, lora_cfg, freeze_base=True)
+    if args.init_lora:
+        init_payload = torch.load(args.init_lora, map_location="cpu", weights_only=False)
+        if not isinstance(init_payload, dict) or init_payload.get("arch") != "anka_v2_lora":
+            raise ValueError(f"Geçersiz init LoRA checkpoint biçimi: {args.init_lora}")
+        lora_cfg = LoRAConfig.from_dict(init_payload["lora_config"])
+        inject_lora(model, lora_cfg, freeze_base=True)
+        model.load_state_dict(init_payload["lora_state_dict"], strict=False)
+        model.to(device)
+        print(f"[Anka v2 DPO] Mevcut LoRA yüklendi (π_ref=taban+init_lora): {args.init_lora}")
+    else:
+        lora_cfg = LoRAConfig(r=args.lora_r, alpha=args.lora_alpha, dropout=args.lora_dropout)
+        inject_lora(model, lora_cfg, freeze_base=True)
     pstats = count_trainable_params(model)
     print(
-        f"[Anka v2 DPO] LoRA enjekte edildi (r={args.lora_r}, alpha={args.lora_alpha}) | "
+        f"[Anka v2 DPO] LoRA aktif (r={lora_cfg.r}, alpha={lora_cfg.alpha}) | "
         f"eğitilebilir={pstats['trainable']:,} / {pstats['total_unique']:,}"
     )
 
@@ -304,7 +319,7 @@ def main() -> None:
     model.eval()
     ref_ctx = torch.no_grad()
     with ref_ctx:
-        if args.sft_warmup_epochs == 0:
+        if args.sft_warmup_epochs == 0 and not args.init_lora:
             with disable_lora(model):
                 for item in train_rows + val_rows:
                     ref_c, _ = _seq_logp_and_nll(
@@ -420,6 +435,7 @@ def main() -> None:
     meta = {
         "stage": "anka_v2_refusal_dpo",
         "init_from": args.init_from,
+        "init_lora": args.init_lora or None,
         "dpo_jsonl": args.dpo_jsonl,
         "train_pairs": len(train_rows),
         "val_pairs": len(val_rows),

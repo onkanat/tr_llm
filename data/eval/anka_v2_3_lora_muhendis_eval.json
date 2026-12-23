@@ -1,6 +1,6 @@
 {
   "label": "anka_v2_3_lora_muhendis",
-  "timestamp_utc": "2026-12-23T06:30:50Z",
+  "timestamp_utc": "2026-12-23T09:36:57Z",
   "device": "cuda",
   "model": {
     "checkpoint": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
@@ -58,52 +58,92 @@
       "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
     },
     "lora_meta": {
-      "stage": "anka_v2_lora_sft",
-      "step": 350,
+      "stage": "anka_v2_refusal_dpo",
       "init_from": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
-      "sft_dir": "data/anka_v2/sft_domain_v2_3_muhendis",
-      "replay_ratio": 0.1,
-      "val_sft_ce": 1.6173476914564768,
-      "val_lm_ppl": 6.951177353224771,
-      "init_meta": {
-        "stage": "anka_v2_sft",
-        "step": 1200,
-        "init_from": "data/anka_v2/anka_v2_sft_v2_best.pt",
-        "sft_dir": "data/anka_v2/sft_v3",
-        "replay_ratio": 0.15,
-        "val_sft_ce": 1.1176641292870044,
-        "val_lm_ppl": 7.187617384552033,
-        "init_meta": {
-          "stage": "anka_v2_sft",
-          "step": 1200,
-          "init_from": "data/anka_v2/anka_v2_sft_v1_best.pt",
-          "sft_dir": "data/anka_v2/sft_v2",
-          "replay_ratio": 0.15,
-          "val_sft_ce": 1.450884784758091,
-          "val_lm_ppl": 7.070808896074292,
-          "init_meta": {
-            "stage": "anka_v2_sft",
-            "step": 2000,
-            "init_from": "data/anka_v2/anka_v2_1b_best.pt",
-            "sft_dir": "data/anka_v2/sft_v1",
-            "replay_ratio": 0.15,
-            "val_sft_ce": 1.7094347283244133,
-            "val_lm_ppl": 7.005983317873801,
-            "init_meta": {
-              "step": 30500,
-              "val_ce": 1.8684836347897849,
-              "val_ppl": 6.478465228060067
-            }
-          }
+      "init_lora": "data/anka_v2/anka_v2_3_lora_muhendis_best.pt.v2.4.bak",
+      "dpo_jsonl": "data/pedagogy/refusal_dpo_tokenized.jsonl",
+      "train_pairs": 270,
+      "val_pairs": 30,
+      "beta": 0.1,
+      "sft_weight": 0.15,
+      "length_norm": false,
+      "epochs": 5,
+      "best_metrics": {
+        "val_dpo_loss": 0.00095389600925652,
+        "val_margin": 89.84042943318686,
+        "val_acc": 1.0,
+        "val_chosen_nll": 0.41796746738255025
+      },
+      "elapsed_sec": 266.7,
+      "history": [
+        {
+          "epoch": 0,
+          "val_dpo_loss": 0.6931471824645996,
+          "val_margin": 0.0,
+          "val_acc": 0.0,
+          "val_chosen_nll": 0.6194004277388255
         },
-        "dpo_source": "anka_v2_dpo_v2_lora.pt",
-        "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
-      }
+        {
+          "epoch": 1,
+          "train_dpo_loss": 0.1073,
+          "train_chosen_nll": 0.5558,
+          "train_margin": 50.189,
+          "train_acc": 0.9889,
+          "val_dpo_loss": 0.0012,
+          "val_margin": 81.373,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4971
+        },
+        {
+          "epoch": 2,
+          "train_dpo_loss": 0.0005,
+          "train_chosen_nll": 0.42,
+          "train_margin": 89.6716,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.001,
+          "val_margin": 88.6342,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4373
+        },
+        {
+          "epoch": 3,
+          "train_dpo_loss": 0.0003,
+          "train_chosen_nll": 0.3733,
+          "train_margin": 94.3834,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.001,
+          "val_margin": 89.8404,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.418
+        },
+        {
+          "epoch": 4,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3528,
+          "train_margin": 95.8648,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.001,
+          "val_margin": 90.5609,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4109
+        },
+        {
+          "epoch": 5,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3435,
+          "train_margin": 97.0145,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.001,
+          "val_margin": 90.7508,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4083
+        }
+      ]
     }
   },
   "val_lm": {
-    "val_ce": 2.0074,
-    "val_ppl": 7.4441
+    "val_ce": 1.9964,
+    "val_ppl": 7.3628
   },
   "induction_standard": {
     "digit_repeat_exact": false,
@@ -112,7 +152,7 @@
       "<EOS>"
     ],
     "sentence_repeat_ok": false,
-    "sentence_gen_text": "açtı ve pencereyi açtı.",
+    "sentence_gen_text": "açtı ve içeri girdi. kapıyı",
     "belge_4gram_overlap": 1.0
   },
   "digit_probes": {
@@ -136,16 +176,16 @@
     ]
   },
   "belge_quote_suite": {
-    "mean_pretrain_4gram_overlap": 0.8306,
-    "mean_sft_4gram_overlap": 0.8828,
-    "mean_sft_fact_hit_rate": 1.0,
+    "mean_pretrain_4gram_overlap": 0.8192,
+    "mean_sft_4gram_overlap": 0.89,
+    "mean_sft_fact_hit_rate": 0.8,
     "pretrain_probes": [
       {
         "id": "vg1_4857_m17_ihbar",
         "domain": "hukuk",
         "token_4gram_overlap": 1.0,
         "unk_ratio": 0.0,
-        "gen_text": ") madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan az sürmüş olan iş"
+        "gen_text": ") madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan bir buçuk yıla ka"
       },
       {
         "id": "vg1_4857_m63_calisma",
@@ -171,9 +211,9 @@
       {
         "id": "ansiklopedi_fotosentez",
         "domain": "bilim",
-        "token_4gram_overlap": 0.9348,
+        "token_4gram_overlap": 0.8776,
         "unk_ratio": 0.0,
-        "gen_text": "Bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. fotosentez, yeşil bitkilerin ve bazı bakterilerin güneş ışığı enerjisini ku"
+        "gen_text": "Bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. ( fotos"
       }
     ],
     "sft_probes": [
@@ -181,15 +221,14 @@
         "id": "vg1_4857_m17_ihbar",
         "domain": "hukuk",
         "question": "İş sözleşmesi feshinde ihbar süresi nedir?",
-        "token_4gram_overlap": 0.8696,
-        "doc_word_precision": 1.0,
+        "token_4gram_overlap": 0.9054,
+        "doc_word_precision": 0.9318,
         "fact_hits": [
-          "iki hafta",
-          "dört hafta"
+          "iki hafta"
         ],
-        "fact_hit_rate": 1.0,
+        "fact_hit_rate": 0.5,
         "unk_ratio": 0.0,
-        "gen_text": "İş sözleşmeleri; işi altı aydan az sürmüş işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan bir buçuk yıla kadar sürmüş işçi için dört hafta sonra, işi altı aydan bir buçuk yıla kadar sürmüş işçi için dört hafta sonra f"
+        "gen_text": "İş Kanunu madde 17 uyarınca: madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi a"
       },
       {
         "id": "vg1_4857_m63_calisma",
@@ -240,35 +279,34 @@
         "token_4gram_overlap": 1.0,
         "doc_word_precision": 1.0,
         "fact_hits": [
-          "kloroplast",
-          "oksijen"
+          "kloroplast"
         ],
-        "fact_hit_rate": 1.0,
+        "fact_hit_rate": 0.5,
         "unk_ratio": 0.0,
-        "gen_text": "Fotosentez, yeşil bitkilerin ve bazı bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir."
+        "gen_text": "Bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir."
       }
     ]
   },
   "qualitative": {
     "spam_hits": 0,
     "mean_unk_ratio": 0.0,
-    "mean_sampled_unique_4gram_ratio": 0.8983,
+    "mean_sampled_unique_4gram_ratio": 0.9221,
     "samples": [
       {
         "id": "tarih",
         "prompt": "Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde",
-        "greedy": "Türkiye'nin işgalini tanıyan ilk anayasasını kabul etti. türkiye Cumhuriyeti, 1923' Türkiye'nin işgalini tanıyan ilk anayasasını kabul etti. türkiye Cumhuriyeti, 1923'",
-        "sampled_t07": "Darüsselam- ı amire adıyla türkiye Cumhuriyeti ilan edilmiştir. türkiye Cumhuriyeti'nin birliğinin ilk anayasası kabul edilerek ilk anayasa yürürlüğe getirilmiştir. türkiye Cumhuriyeti'nin ilk anayasası ve ilk anayasası 17 Eylül'",
+        "greedy": "Türkiye'nin işgalini tanıyan bir yasa yürürlüğe girmiştir. türkiye Cumhuriyeti, 1923 yılında Türkiye'nin işgalini tanıyan yasa",
+        "sampled_t07": "Darüsselam- ı amire adıyla türkiye Cumhuriyeti ilan edilmiştir. türkiye Cumhuriyeti'nin birliğinin ilk yıllarında, birliği korumak amacıyla çeşitli askeri ve siyasi faaliyetlerde bulunmuştur. bu dönemde askeri eğitim, lojistik, tarım ve ticarette önemli adımlar atılmış",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.9351,
+        "sampled_unique_4gram_ratio": 1.0,
         "spam_detected": false
       },
       {
         "id": "hukuk",
         "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
-        "greedy": "CASE_GEN tazminat hakkı doğar. işçinin tazminat hakkı olmasaydı işçinin tazminat hakkı doğardı. işçinin tazminat hakkı olmasaydı işçinin tazminat hakkı doğardı. işçinin tazminat hakkı olma",
-        "sampled_t07": "CASE_GEN alacağının yarısına sahip olduğunu, başkasına ait bir taşınmaza el koyduğunu, ortak bir borcun ödenmediğini ve borcu ödediğini kabul edersek, bu durumda her türlü hukuki uyuşmazlık sona erer.",
+        "greedy": "CASE_GEN tazminat hakkı doğar. işçinin tazminat hakkı varsa, işçinin tazminat hakkı varlığını sona erdirmez. işçinin tazminat hakkı varlığını sona erdirmez. işçinin tazminat hakkı varlığını son",
+        "sampled_t07": "CASE_DAT ödediği gelirlerin ne kadarı ödenir, ödenmemiş ücretlerin toplamı ne kadar olur ve işçinin ödeme gücüne göre belirlenir. işçinin ödeme gücünün üstünlüğü: Feshin geçerliliğini ve sonuçlarını etkileyen usulsüzlük veya",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
         "sampled_unique_4gram_ratio": 0.987,
@@ -277,41 +315,41 @@
       {
         "id": "bilim",
         "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
-        "greedy": "Dolanan ışığı keşfeder ve gezegenlerin çevresinde dolanan ışığı keşfeder. Güneş'in çevresinde dolanan ışık, gezegenlerin çevresinde dolanan ışığı keşfeder ve gezegenlerin çevresinde dolanan ışığı",
-        "sampled_t07": "Hareket eten gezegenlerdir. Güneş'in çevresinde yörüngede yörüngeye giren gezegenler Güneş'in çevresinde yörüngeye giren gezegenlerdir. Sputnik istatistiklerine göre gezegenlerin ortalama yıl ağırlıklarına göre ortalama yıl ağırlıkları şudur: güneş sistemi gezegenlerin ortalama yıl ağırlıklarına göre ortalama yıl",
+        "greedy": "Dolanan ışığı, gezegenlerin ışığı ve gezegenlerin ışığı gibidir. Güneş'in çevresinde dolanan ışık, gezegenlerin ışığı ve gezegenlerin ışığı gibidir. Güneş'in çevresinde dolanan ışık, gezegenlerin ışığı ve gezegenlerin ışığı gibidir. gezegenlerin ışığı ve gezegenlerin ışığı ve gezegen",
+        "sampled_t07": "Hareket eten gezegenlerdir. Güneş'in çevresinde yörüngede dönen gezegenlerin yörüngelerinde dolanan gezegenler vardır, bunlar Güneş'in etrafındaki yörüngelerinde dolanır ve yüzeyde hareket ederler. Güneş'in çevresinde yörüngelerinde dolanan gezegenler şunlardır: Ay, Mars, Satürn, Uranüs ve Mars. Güneş",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.7662,
+        "sampled_unique_4gram_ratio": 0.8701,
         "spam_detected": false
       },
       {
         "id": "cografya",
         "prompt": "Anadolu yarımadası tarih boyunca pek çok uygarlığa",
-        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki ilk yerleşimlerin MÖ 10. yüzyılda başladığı düşünülmektedir. bu yerleşimlerin en eskisi MÖ 10. yüzyıla aittir. bu yerleşimlerin en eskisi MÖ 10. yüzyıla aittir. bu yerleşimlerin en eskisi MÖ 10. yüzyıla aittir. bu yerleşim",
-        "sampled_t07": "Karşı farkındalık yaratmıştır. İlk uygarlıkları, ilk uygarlıkları, ilk uygarlıkları ve Artemis tapınağı, ilk Akhalı uygarlığı ve ilk Akhalı uygarlığıdır. Orta Asya'dan Anadolu",
+        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki ilk yerleşimlerin başlangıcı, MÖ 1000'da gerçekleşen Attaliates Savaşı'nda gerçekleşmiştir. bu savaş, Anadolu'nun çeşitli bölgelerinde çeşitli uygarlıkların ortaya çıkmasına yol açmıştır. Anadolu'daki",
+        "sampled_t07": "Ev sahipliği yapmış ve bu uygarlıkların en önemlisi Anadolu'daki antik yapıların korunması çalışmalarında önemli bir rol oynamışlardır. Anadolu'nun tarihteki en eski uygarlıklarından biri, tarihi ve arkeolojik çalışmaların merkezi haline gelmiştir.",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.8052,
+        "sampled_unique_4gram_ratio": 1.0,
         "spam_detected": false
       },
       {
         "id": "ekonomi",
         "prompt": "Enflasyon oranının yükselmesi halinde tüketicilerin alım gücü",
-        "greedy": "Düşer. Tüketici harcamalarındaki artış, tüketici harcamalarının artmasına neden olur. Tüketici harcamalarındaki artış, tüketici harcamalarının artmasına neden olur.",
-        "sampled_t07": "Düşer. vergi geliri: Tüketici kirasına yapılan ödemelerin gelir vergisi mükellefi olması, tüketici harcamasına eklenen indirim miktarının altında olmamasını gerektirir. Gestasyonel",
+        "greedy": "Düşecektir. Tüketici güveni düşüyor mu? Tüketici güveni düşüyor mu? Tüketici güveni düşüyor mu? Tüketici güveni düşüyor",
+        "sampled_t07": "Düşecek. bu nedenle tüketicilerin taleplerini karşılamak için bir kredi kartı ücreti alınacağını düşünüyorum. Tüketiciler kredi kartı ücreti ödemezler ve",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.9221,
+        "sampled_unique_4gram_ratio": 0.8312,
         "spam_detected": false
       },
       {
         "id": "edebiyat",
         "prompt": "Sabahın erken saatlerinde denizin kıyısında yürürken",
-        "greedy": "Bir anda dalgaların sesini duydum. bir anda dalgaların sesini duydum. bir anda dalgaların sesini duydum. bir anda dalgaların sesini duydum. bir anda dalgaların sesini duydum. bir anda dalgaların sesini duydum. bir an",
-        "sampled_t07": "Denize doğru koştu. Cameron, önündeki sabahın erken saatlerinde denize yaklaşırken, St. Augustine'n York Dağı'na bakan yamaçlarını izledi.",
+        "greedy": "Bir anlık şaşkınlık yaşadı. Alanya'daki bir metropolde bir süredir devam eten tartışmanın ardından Alanya belediye başkanı Halil İbrahim",
+        "sampled_t07": "Denize doğru koştu. denizde saatte 120 km hıza ulaştı. sabahın erken saatlerinde denize doğru koşan denizcilerin yaklaşık 100 metre yükseldiği bildirildi. sabahın erken saatlerinde denize doğru koştu ve sahildeki sahile doğru yürüdü. denizcilerin dalga",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.974,
+        "sampled_unique_4gram_ratio": 0.8442,
         "spam_detected": false
       }
     ]

@@ -311,7 +311,25 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
                 epistemic_rag=req.epistemic_rag,
                 use_identity_guard=req.use_identity_guard,
             )
-        res["route"] = route.to_dict()
+        route_dict = route.to_dict()
+        id_audit = res.get("identity_audit") or {}
+        if id_audit.get("allowed") is False or (
+            res.get("deterministic_tool") is None and res.get("adapter") != chosen_adapter
+        ):
+            route_dict["overridden_by_guard"] = True
+            route_dict["original_adapter"] = route_dict["adapter"]
+            route_dict["original_use_rag"] = route_dict["use_rag"]
+            route_dict["adapter"] = res["adapter"]
+            route_dict["use_rag"] = bool(res["rag_used"])
+            route_dict["rag_collection"] = res.get("rag_collection")
+        else:
+            route_dict["overridden_by_guard"] = False
+
+        if res.get("deterministic_tool") == "arithmetic":
+            route_dict["use_rag"] = False
+            route_dict["rag_collection"] = None
+
+        res["route"] = route_dict
         return res
 
     return app

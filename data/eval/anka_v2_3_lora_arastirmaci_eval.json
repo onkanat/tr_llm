@@ -1,6 +1,6 @@
 {
   "label": "anka_v2_3_lora_arastirmaci",
-  "timestamp_utc": "2026-12-23T07:12:18Z",
+  "timestamp_utc": "2026-12-23T10:26:24Z",
   "device": "cuda",
   "model": {
     "checkpoint": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
@@ -58,61 +58,105 @@
       "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
     },
     "lora_meta": {
-      "stage": "anka_v2_lora_sft",
-      "step": 350,
+      "stage": "anka_v2_refusal_dpo",
       "init_from": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
-      "sft_dir": "data/anka_v2/sft_domain_v2_3_arastirmaci",
-      "replay_ratio": 0.1,
-      "val_sft_ce": 1.348924611012141,
-      "val_lm_ppl": 7.000630402475263,
-      "init_meta": {
-        "stage": "anka_v2_sft",
-        "step": 1200,
-        "init_from": "data/anka_v2/anka_v2_sft_v2_best.pt",
-        "sft_dir": "data/anka_v2/sft_v3",
-        "replay_ratio": 0.15,
-        "val_sft_ce": 1.1176641292870044,
-        "val_lm_ppl": 7.187617384552033,
-        "init_meta": {
-          "stage": "anka_v2_sft",
-          "step": 1200,
-          "init_from": "data/anka_v2/anka_v2_sft_v1_best.pt",
-          "sft_dir": "data/anka_v2/sft_v2",
-          "replay_ratio": 0.15,
-          "val_sft_ce": 1.450884784758091,
-          "val_lm_ppl": 7.070808896074292,
-          "init_meta": {
-            "stage": "anka_v2_sft",
-            "step": 2000,
-            "init_from": "data/anka_v2/anka_v2_1b_best.pt",
-            "sft_dir": "data/anka_v2/sft_v1",
-            "replay_ratio": 0.15,
-            "val_sft_ce": 1.7094347283244133,
-            "val_lm_ppl": 7.005983317873801,
-            "init_meta": {
-              "step": 30500,
-              "val_ce": 1.8684836347897849,
-              "val_ppl": 6.478465228060067
-            }
-          }
+      "init_lora": "data/anka_v2/anka_v2_3_lora_arastirmaci_best.pt.v2.4.bak",
+      "dpo_jsonl": "data/pedagogy/refusal_dpo_tokenized.jsonl",
+      "train_pairs": 270,
+      "val_pairs": 30,
+      "beta": 0.1,
+      "sft_weight": 0.15,
+      "length_norm": false,
+      "epochs": 5,
+      "best_metrics": {
+        "val_dpo_loss": 0.0010908650145362722,
+        "val_margin": 89.36466852823894,
+        "val_acc": 1.0,
+        "val_chosen_nll": 0.4251467319826285
+      },
+      "elapsed_sec": 283.49,
+      "history": [
+        {
+          "epoch": 0,
+          "val_dpo_loss": 0.6931471824645996,
+          "val_margin": 0.0,
+          "val_acc": 0.0,
+          "val_chosen_nll": 0.6841030776500702
         },
-        "dpo_source": "anka_v2_dpo_v2_lora.pt",
-        "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
-      }
+        {
+          "epoch": 1,
+          "train_dpo_loss": 0.1056,
+          "train_chosen_nll": 0.5861,
+          "train_margin": 50.8322,
+          "train_acc": 0.9741,
+          "val_dpo_loss": 0.0015,
+          "val_margin": 79.5836,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.5301
+        },
+        {
+          "epoch": 2,
+          "train_dpo_loss": 0.0004,
+          "train_chosen_nll": 0.4297,
+          "train_margin": 90.4296,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0013,
+          "val_margin": 86.5827,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4611
+        },
+        {
+          "epoch": 3,
+          "train_dpo_loss": 0.0003,
+          "train_chosen_nll": 0.3795,
+          "train_margin": 94.1195,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0012,
+          "val_margin": 88.1599,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4379
+        },
+        {
+          "epoch": 4,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3577,
+          "train_margin": 95.8102,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0011,
+          "val_margin": 89.0905,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4287
+        },
+        {
+          "epoch": 5,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3472,
+          "train_margin": 96.9591,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0011,
+          "val_margin": 89.3647,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4251
+        }
+      ]
     }
   },
   "val_lm": {
-    "val_ce": 2.0142,
-    "val_ppl": 7.4946
+    "val_ce": 1.9992,
+    "val_ppl": 7.3828
   },
   "induction_standard": {
     "digit_repeat_exact": false,
     "digit_gen_tokens": [
       "9",
-      "<EOS>"
+      ".",
+      "7",
+      "4",
+      "9",
+      "2"
     ],
     "sentence_repeat_ok": false,
-    "sentence_gen_text": "açtı ve",
+    "sentence_gen_text": "açtı ve pencereyi açtı.",
     "belge_4gram_overlap": 0.75
   },
   "digit_probes": {
@@ -132,20 +176,26 @@
     "plain_exact": false,
     "plain_gen": [
       "9",
-      "<EOS>"
+      ".",
+      "7",
+      "4",
+      "9",
+      "2",
+      "7",
+      "4"
     ]
   },
   "belge_quote_suite": {
-    "mean_pretrain_4gram_overlap": 0.8435,
-    "mean_sft_4gram_overlap": 0.8572,
+    "mean_pretrain_4gram_overlap": 0.7657,
+    "mean_sft_4gram_overlap": 0.8269,
     "mean_sft_fact_hit_rate": 0.8,
     "pretrain_probes": [
       {
         "id": "vg1_4857_m17_ihbar",
         "domain": "hukuk",
-        "token_4gram_overlap": 0.9403,
+        "token_4gram_overlap": 0.6667,
         "unk_ratio": 0.0,
-        "gen_text": ") madde 17: belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan az sürmüş olan iş"
+        "gen_text": ") madde 17 hükmü: İş Kanunu ( sayı: 4857) madde 17 hükmü: İş'i altı aydan az sürmüş işçi için bildirimin diğer tarafa bildirilmesinden başlayarak iki hafta sonra, işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki"
       },
       {
         "id": "vg1_4857_m63_calisma",
@@ -157,16 +207,16 @@
       {
         "id": "kvkk_6698_m13_basvuru",
         "domain": "hukuk",
-        "token_4gram_overlap": 0.8167,
+        "token_4gram_overlap": 0.8,
         "unk_ratio": 0.0,
-        "gen_text": "6698) madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır. ( kaynak: madde 13). madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin"
+        "gen_text": "Veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır. ( kaynak: madde 13). madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine"
       },
       {
         "id": "tmk_4721_m49_tuzel",
         "domain": "hukuk",
-        "token_4gram_overlap": 0.7368,
+        "token_4gram_overlap": 0.6383,
         "unk_ratio": 0.0,
-        "gen_text": ". ( kaynak: madde 49). Türk medeni Kanunu ( sayı: 4721) madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( kaynak: madde 49). Türk medeni Kanunu ( sayı: 4721) madde 49: tüzel kişiler"
+        "gen_text": "21) madde 49: tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( kaynak: madde 49). ( kaynak: madde 49). tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliy"
       },
       {
         "id": "ansiklopedi_fotosentez",
@@ -181,28 +231,28 @@
         "id": "vg1_4857_m17_ihbar",
         "domain": "hukuk",
         "question": "İş sözleşmesi feshinde ihbar süresi nedir?",
-        "token_4gram_overlap": 0.8649,
-        "doc_word_precision": 0.9545,
+        "token_4gram_overlap": 0.8,
+        "doc_word_precision": 0.9048,
         "fact_hits": [
           "iki hafta"
         ],
         "fact_hit_rate": 0.5,
         "unk_ratio": 0.0,
-        "gen_text": "İş Kanunu madde 17 uyarınca: madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı a"
+        "gen_text": "4857 sayılı İş Kanunu madde 17 uyarınca: madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra"
       },
       {
         "id": "vg1_4857_m63_calisma",
         "domain": "hukuk",
         "question": "4857 sayılı kanunda haftalık normal çalışma süresi kaç saattir?",
-        "token_4gram_overlap": 0.8358,
-        "doc_word_precision": 0.9333,
+        "token_4gram_overlap": 0.8333,
+        "doc_word_precision": 0.9375,
         "fact_hits": [
           "kırk beş saat",
           "madde 63"
         ],
         "fact_hit_rate": 1.0,
         "unk_ratio": 0.0,
-        "gen_text": "4857 sayılı İş Kanunu madde 63 uyarınca genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır."
+        "gen_text": "4857 sayılı İş Kanunu madde 63 uyarınca: madde 63- genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır."
       },
       {
         "id": "kvkk_6698_m13_basvuru",
@@ -222,15 +272,15 @@
         "id": "tmk_4721_m49_tuzel",
         "domain": "hukuk",
         "question": "Tüzel kişiler fiil ehliyetini nasıl kazanır?",
-        "token_4gram_overlap": 0.7949,
-        "doc_word_precision": 0.9545,
+        "token_4gram_overlap": 0.7111,
+        "doc_word_precision": 0.9167,
         "fact_hits": [
           "gerekli organ",
           "fiil ehliyet"
         ],
         "fact_hit_rate": 1.0,
         "unk_ratio": 0.0,
-        "gen_text": "Türk medeni Kanunu madde 49 uyarınca: madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar."
+        "gen_text": "4721 sayılı Türk medeni Kanunu madde 49 uyarınca: madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar."
       },
       {
         "id": "ansiklopedi_fotosentez",
@@ -250,66 +300,66 @@
   "qualitative": {
     "spam_hits": 0,
     "mean_unk_ratio": 0.0,
-    "mean_sampled_unique_4gram_ratio": 0.9048,
+    "mean_sampled_unique_4gram_ratio": 0.7749,
     "samples": [
       {
         "id": "tarih",
         "prompt": "Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde",
-        "greedy": "Türkiye'nin Kırklareli ilinin Kırklareli ilçesine bağlı bir köydür. Kırklareli'nin ilçeleri Kırklareli",
-        "sampled_t07": "Darüsselam'ın Cibali semtinde, Türkiye'nin bir şehri olmasına ve Türkiye'nin bir şehri olmasına rağmen, Türkiye'nin en",
+        "greedy": "Türkiye'nin işgalini tanıyan bir anlaşma imzaladı. anlaşma, Türkiye'nin işgalini ve işgalini sona erdirdi.",
+        "sampled_t07": "Darüsselam'dan çekildi. Darü'- Hikmet'in bir kısmı, İstanbul'a çekildi. Darüsselam'ın bazı kısmı ise tekrar Türkiye'ye dahil",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.7792,
+        "spam_detected": false
+      },
+      {
+        "id": "hukuk",
+        "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
+        "greedy": "CASE_GEN haklı nedenle derhal iptaline karar verilmesi ve işçinin bu hakkının işçinin haklı menfaatine uygun olması gereğir. Feshin geçerli nedenleri: 1. işçinin",
+        "sampled_t07": "CASE_DAT ödediği gelirlerin ne ölçüde ödeneceğini açıkça belirtir ve işçinin fesih bildirimine dayanarak fesih bildiriminde bulunmasını gerektirir. işçinin fesih bildirimi yalnızca işçinin menfaatine ve işçinin fesih bildirimine bağlıdır. fesih bildiriminin",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.9351,
+        "spam_detected": false
+      },
+      {
+        "id": "bilim",
+        "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
+        "greedy": "Dolanan gezegenlerdir. Güneş'in çevresinde dolanan gezegenler, Dünya'nın yörüngesinde dolanan gezegenlerdir. Güneş'in çevresinde dolanan gezegenler, Dünya'nın yörüngesinde dolanan gezegenlerdir. Güneş'in çevresinde dolanan gezegenler, Dünya'nın yörüngesinde dolanan gezegenlerdir. Güneş'in çevresi",
+        "sampled_t07": "Dünya'nın yörüngesinde hareket eten cisimlerdir. yörüngeleri boyunca hareket edebilirler ve Dünya'nın yörüngesi boyunca hareket edebilirler. Dünya'nın yörüngesinin ötesinde, Dünya'nın yörüngesi boyunca hareket ederek Dünya'nın yörüngesi boyunca hareket edebilirler. Ay'ın yörüngesi boyunca hareket ettiklerinde, Dünya'nın yörüngesi boyunca hareket",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
         "sampled_unique_4gram_ratio": 0.6753,
         "spam_detected": false
       },
       {
-        "id": "hukuk",
-        "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
-        "greedy": "CASE_GEN haklı nedenle derhal iptalini isteyebilir. İptalin nedenleri: 1. işçinin haklı bir nedeni varsa, süresi içinde işçiyi işe almamak veya işçinin haklı bir nedeni olmadığını kabul etmek. 2. işçi",
-        "sampled_t07": "CASE_DAT ödediği gelirlerin ne ölçüde etkileyebileceği hususunda bir uyarı yapılmayabilir. işçinin haklı gerekçesiyle iş sözleşmesinden doğan hakları işçinin seçeceği diğer haklar",
-        "unk_greedy": 0.0,
-        "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.961,
-        "spam_detected": false
-      },
-      {
-        "id": "bilim",
-        "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
-        "greedy": "Dolanan gezegenlerin yörüngelerini izlemek için kullanılır. Güneş sistemi, Dünya'nın yörüngesini izlemek için kullanılır. Güneş sistemi, Dünya'nın yörüngesini izlemek için kullanılır. Güneş sistemi, Dünya'nın yörüngesini izlemek için kullanılır. Güneş sistemi, Dünya'nın yörüngesini izlemek için kullanılır. Güneş sistem",
-        "sampled_t07": "Dünya'nın yörüngesinde hareket eten cisimlerin yörüngelerinin farklı yönlerde döndüğünü fark eder. Güneş'in yörüngesine bağlı yıldızların yörüngelerinin farklı yönlerde dönmesine bağlı olarak şu değişiklikler yapılabilir: 2. Güneş sistemindeki gezegenler Güneş'in yörüngesinde Güneş'in yörüngesinde döndük",
-        "unk_greedy": 0.0,
-        "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.8312,
-        "spam_detected": false
-      },
-      {
         "id": "cografya",
         "prompt": "Anadolu yarımadası tarih boyunca pek çok uygarlığa",
-        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki ilk yerleşimlerin MÖ 10000 yılında başladığı düşünülmektedir. Pelasgiler, Artemis'in oğlu Artemis tarafından kurulmuştur.",
-        "sampled_t07": "Karşı direneceği için savaşların nedenini tam olarak açıklamamıştır. Anadolu'nun çeşitli yerlerindeki savaşlar, bir şehri ele geçirme veya bir müttefiki yenerek kendini koruma şansını artırma potansiyeline sahiptir. ayrıca, en önemlisi",
+        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki ilk yerleşimlerin başlangıcı, Artemis tapınağı ve Artemis tapınağı gibi önemli yapıların inşa edilmesiyle gerçekleşmiştir. Artemis tapınağı,",
+        "sampled_t07": "Ev sahipliği yapmış ve bu uygarlıkların merkezinde yer almıştır. Anadolu'daki ilk yerleşim yerleri, Apollon tapınağı, Kriterler ve Apollon tapınağı, Apollon tapınağı",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 1.0,
+        "sampled_unique_4gram_ratio": 0.7143,
         "spam_detected": false
       },
       {
         "id": "ekonomi",
         "prompt": "Enflasyon oranının yükselmesi halinde tüketicilerin alım gücü",
-        "greedy": "Ardar. Tüketici harcamalarındaki artış nedeniyle enflasyon oranının yükselmesi halinde tüketiciler fiyat artışına daha fazla katkıda bulunabilir. enflasyon oranının yükselmesi halinde tüketiciler fiyat artışına daha fazla katkıda bulunabil",
-        "sampled_t07": "Ardar. bu nedenle, enflasyon hedeflemesine uyan perakende satışların da önüne geçmek için ABD merkez Bankası'nın adımlarını takip etmeliyiz. Tüketiciler, bu doğrultuda veri girişlerini kapatarak ve fiyatların",
+        "greedy": "Ardacak. enflasyon oranının yükselmesi halinde tüketiciler fiyat artışına, enflasyon oranının yükselmesi halinde tüketiciler fiyat artışına gelebileceği öngörülüyor. enflasyon oranının yükselmesi halinde",
+        "sampled_t07": "Düşecek. bu nedenle, enflasyon farkının devam etmesi halinde tüketici güveni düşecek. bu nedenle tüketici güveni düşmüştür. TÜFE'nin değeri 2.500 dolar civarındadır. ETF'in değer",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 1.0,
+        "sampled_unique_4gram_ratio": 0.8052,
         "spam_detected": false
       },
       {
         "id": "edebiyat",
         "prompt": "Sabahın erken saatlerinde denizin kıyısında yürürken",
-        "greedy": ", Karaköy'deki Karaköy'deki Karaköy'deki Karaköy'deki Karaköy'deki Karaköy'deki",
-        "sampled_t07": "Karşınızdaki genç bir kadının hikayesi. Hikaye, genç bir adamla anlaşmışlığın sonuçlarıyla yüzleşmekle başlar. bir gün, David, bir",
+        "greedy": ", Alanya'daki Alanya Kalesi'ndeki Alanya Kalesi'ne yürüdü. Alanya belediye başkanı",
+        "sampled_t07": "Karşınızdaki genç bir kadının hikayesi. Hikaye, genç adamın ailesini ve yakın çevresini bir araya getirmesiyle başlar. Hikaye, genç adamın hikayesini ve ailesinin",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.961,
+        "sampled_unique_4gram_ratio": 0.7403,
         "spam_detected": false
       }
     ]

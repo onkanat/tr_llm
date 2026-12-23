@@ -128,7 +128,9 @@ DOMAIN_KEYWORDS: Dict[str, Tuple[Tuple[str, float], ...]] = {
         ("sert ağaç", 2.5),
         ("yumuşak ağaç", 2.5),
         ("meşe ağac", 2.0),
+        ("meşe", 1.8),
         ("ceviz ağac", 1.8),
+        ("ceviz", 1.8),
         ("çam kereste", 2.5),
         ("kayın", 1.5),
         ("ağaç işle", 2.5),
@@ -344,7 +346,9 @@ DOMAIN_KEYWORDS: Dict[str, Tuple[Tuple[str, float], ...]] = {
         ("çapraz doğrulama", 2.5),
         ("veri sızıntı", 2.5),
         ("aykırı değer", 2.5),
-        ("eksik veri", 2.5),
+        ("eksik veri atama", 3.0),
+        ("eksik veri analizi", 3.0),
+        ("imputation", 3.0),
         ("etik kurul", 3.0),
         ("aydınlatılmış onam", 3.0),
         ("anonimleştir", 2.5),
@@ -612,7 +616,8 @@ class AnkaV2TriModalRouter:
         expert_names: Sequence[str] = EXPERT_NAMES_V2,
         router_state_path: Optional[str] = None,
         prior_scale: float = 0.75,
-        zero_morph_confidence_threshold: float = 0.65,
+        zero_morph_confidence_threshold: float = 0.85,
+        zero_morph_max_entropy: float = 0.45,
         device: str | torch.device = "cpu",
         prefer_kristal: bool = False,
     ) -> None:
@@ -620,6 +625,8 @@ class AnkaV2TriModalRouter:
         self.expert_names = tuple(expert_names)
         self.prior_scale = float(prior_scale)
         self.zero_morph_confidence_threshold = float(zero_morph_confidence_threshold)
+        self.zero_morph_max_entropy = float(zero_morph_max_entropy)
+        self.temperature: float = 1.0
         self.device = torch.device(device)
         self.prefer_kristal = bool(prefer_kristal)
         self.neural_router: Optional[TriModalRouter] = None
@@ -674,6 +681,8 @@ class AnkaV2TriModalRouter:
         self.expert_names = names
         self.neural_router = router
         self.router_meta = dict(payload.get("meta", {}))
+        raw_temp = float(self.router_meta.get("calibration_temperature", 1.0))
+        self.temperature = max(0.1, min(10.0, raw_temp))
 
     @staticmethod
     def save_trained_router(
@@ -767,11 +776,16 @@ class AnkaV2TriModalRouter:
             e_route = e_route + self.neural_router.w_r(r_vec)
         e_route = self.neural_router.layer_norm(e_route)
         gate_logits = self.neural_router.w_g(e_route) + prior
-        probs = torch.softmax(gate_logits, dim=-1)[0]
+        probs = torch.softmax(gate_logits / max(self.temperature, 1e-3), dim=-1)[0]
 
         best_idx = int(torch.argmax(probs).item())
         best_expert = self.expert_names[best_idx]
         best_conf = float(probs[best_idx].item())
+        probs_clamped = probs.clamp(min=1e-9)
+        norm_entropy = float(
+            (-(probs_clamped * torch.log(probs_clamped)).sum()).item()
+            / max(1.0, float(torch.log(torch.tensor(float(len(self.expert_names))))).real if len(self.expert_names) > 1 else 1.0)
+        )
         weights_map = {
             ename: round(float(probs[i].item()), 4)
             for i, ename in enumerate(self.expert_names)
@@ -780,7 +794,7 @@ class AnkaV2TriModalRouter:
 
         # Morfolojik kanıtı sıfır olan nöral uzman tahmini yerine:
         # (a) Açık morfolojik kazanan varsa deterministik kök kanıtı önceliklidir (örn. "mobilya" / "sert ağaç" -> marangoz),
-        # (b) Morfolojik kazanan da yoksa düşük-güvenli nöral tahmin güvenli 'base'e düşer.
+        # (b) Morfolojik kazanan da yoksa düşük-güvenli / yüksek-entropili veya 'base' olasılığı anlamlı nöral tahmin güvenli 'base'e düşer.
         if best_expert != "base" and morph_decision.scores.get(best_expert, 0.0) <= 0.0:
             if (
                 morph_decision.adapter != "base"
@@ -792,7 +806,11 @@ class AnkaV2TriModalRouter:
                     float(weights_map.get(best_expert, 0.0)),
                     float(morph_decision.confidence),
                 )
-            elif best_conf < self.zero_morph_confidence_threshold:
+            elif (
+                best_conf < self.zero_morph_confidence_threshold
+                or norm_entropy > self.zero_morph_max_entropy
+                or float(weights_map.get("base", 0.0)) >= 0.15
+            ):
                 best_expert = "base"
                 best_conf = float(weights_map.get("base", best_conf))
 

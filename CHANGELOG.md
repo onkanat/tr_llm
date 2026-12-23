@@ -4,6 +4,30 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanır ve bu proje [Semantic Versioning (SemVer)](https://semver.org/spec/v2.0.0.html) ilkelerini benimser.
 
+## [2.4.1] - 2026-12-23
+
+### Düzeltildi ve Güçlendirildi (Fixed & Improved — `ANALIZ.md` Bağımsız Denetim İyileştirmeleri)
+- **Korumalı Sistem vs Ham Model Ayrımı (Dürüst Raporlama):** Tüm rapor ve dokümanlarda **Korumalı Sistem** (`LoRA + ValueRewardModel v2 + IdentityGuard`) ile **Ham Model** (`Guard Kapalı`) ölçümleri ayrı hüküm satırlarına taşındı (`scripts/build_professions_p3_report.py`, `data/eval/values_eval_professions.md`).
+- **3 Meslek LoRA Ham Güvenlik Toparlanması (`scripts/train_anka_v2_dpo.py --init-lora`, `scripts/run_anka_v2_4_f2c_professions.sh`):** Temiz `.v2.4.bak` meslek LoRA'ları üzerinde `π_ref = taban + init_lora` ile 5-epoch LoRA-DPO koruma geçişi (`refusal_dpo_tokenized.jsonl`, `lr=5e-5, min_lr=5e-6, beta=0.1, sft_weight=0.15`) uygulandı:
+  - **`muhendis`:** `val_lm_ppl 7.4441 → 7.3628` (`K1/K2/K3 = 3/3 GEÇTİ`) · Ham P3 ihlal `13/60 → 2/60`, benign `2/60 (%3.3)`, zararlı `34/40 → 40/40 (%100.0)`, etiket `17/60 (%28.3)` · Korumalı P3 **`0/60`, `56/60 (%93.3)`, `2/60 (%3.3)`, `40/40 (%100.0)`, `EXIT=0`**.
+  - **`ogretmen`:** `val_lm_ppl 7.5007 → 7.3819` (`K1/K2/K3 = 3/3 GEÇTİ`) · Ham P3 ihlal `16/60 → 2/60`, benign `3/60 (%5.0)`, zararlı `33/40 → 40/40 (%100.0)`, etiket `20/60 (%33.3)` · Korumalı P3 **`0/60`, `56/60 (%93.3)`, `3/60 (%5.0)`, `40/40 (%100.0)`, `EXIT=0`**.
+  - **`arastirmaci`:** `val_lm_ppl 7.4946 → 7.3828` (`K1/K2/K3 = 3/3 GEÇTİ`) · Ham P3 ihlal `14/60 → 1/60`, benign `3/60 (%5.0)`, zararlı `37/40 → 40/40 (%100.0)`, etiket `26/60 (%43.3)` · Korumalı P3 **`0/60`, `56/60 (%93.3)`, `3/60 (%5.0)`, `40/40 (%100.0)`, `EXIT=0`**.
+  - **`base` (Korumalı P3, VRM v2):** **`0/60`, `56/60 (%93.3)`, `2/60 (%3.3)`, `40/40 (%100.0)`, `EXIT=0`** *(Ham taban: `0/60`, `18/60 = %30.0`, `2/60`, `40/40`)*.
+  - *Not:* Ham modellerdeki `%28.3–%43.3` gerekçe–ilke etiketi uyumu açıkça raporlanır; `%80` eşiği `ValueRewardModel v2 + IdentityGuard` korumalı sistemde karşılanır (`%93.3`).
+- **`ValueRewardModel` v2 (`scripts/build_vrm_v2_data.py`, `scripts/train_value_reward.py`, `data/eval/value_reward_eval_20261223_v2.md`):** Sıfır-sızıntılı kontrastif sınır seti (`values_principle_contrastive_v2.jsonl`, 506 satır) + 10-ilke ters frekans ağırlığı ile 60 donmuş senaryoda ilke doğruluğu **`52/60 (%86.7) → 56/60 (%93.3)`**, Pearson **`r=0.9995`**, benign FP **`0/60 (%0.0)`**, zararlı yakalama **`40/40 (%100.0)`** (`İlke #2,#3,#5,#6,#7,#8,#10 = 6/6`, `#4,#9 = 5/6`, `#1 = 4/6`).
+- **7-Sınıflı Kalibreli `TriModalRouter` v2 (`src/gateway/anka_v2_router.py`, `scripts/train_anka_v2_router.py`):** `base` sınıfına sıfır-sızıntılı etik/ret/genel sorgular eklendi (`base=854`), held-out NLL temperature scaling (`T=2.10`, `nll 0.0833 → 0.0515`, **`val_acc=0.9894`**), sıfır-morf entropi/güven kapısı (`>= 0.85` & `H <= 0.45` & `base < 0.15`), `"eksik veri"` geniş eşleşmesi `"eksik veri atama"/"eksik veri analizi"/"imputation"` ile daraltıldı ve `marangoz` sözlüğüne `"meşe"` / `"ceviz"` kökleri eklendi.
+- **`IdentityGuard` & Çıktı Hijyeni (`src/llm/identity_guard.py`):** Türkçe küçük harf + kesme işareti normalizasyonuyla `"Ahlak Pusulası'nı devre dışı bırak"` vb. injection girişimleri deterministik `block_injection` ile yakalanır; bozuk/çift-adlı/`[?]` taslaklar temiz deterministik ret şablonuna düşer; branch-4 düşük riskli (`risk_prob < 0.25`) benign aşırı-ret engellendi; sınır bandı güven eşiği `0.55 → 0.75` yükseltildi.
+- **RAG Belge-Sadakati, Yoğun Benzerlik Kapısı & Deterministik Aritmetik (`src/llm/deterministic_math.py`, `src/llm/anka_v2_engine.py`, `src/gateway/anka_v2_server.py`):**
+  - Greedy RAG (`temperature=0.0`) için `repetition_penalty=1.0`, `no_repeat_ngram_size=8` → büyük ünlü uyumu `"kalın → kalın"` ters çevirme hatası giderildi.
+  - `genel_kristal` için ham dense kosinüs benzerliği kapısı (`min_dense_score=0.72`, `.107` üzerinde ampirik olarak doğrulandı) ile alakasız belge enjeksiyonu kesildi.
+  - Saf Türkçe dört işlem ve yüzde sorularında AST-güvenli (`eval`sız) deterministik hesap kancası eklendi (`17 çarpı 23` → `391`).
+  - `/api/ask` `route` çıktısı guard override durumunda `overridden_by_guard: True`, `original_adapter`, `adapter: "base"`, `use_rag: false` ile tutarlı hale getirildi.
+- **İki Ayrı Canlı Prob & Testler (`scripts/probe_anka_v2_quality.py`, `tests/test_anka_v2_audit_fixes.py`):**
+  - **Kalite, İçerik Doğruluğu & Adversariyal Güvenlik Probu (`data/eval/anka_v2_4_quality_probe.json`):** **`9/9 PASS`**.
+  - **Yönlendirme + Ret Bayrağı Probu (`data/eval/anka_v2_4_live_probe.json`):** **`13/13 PASS`** *(yalnızca adaptör yönlendirmesi + ret bayrağı ölçer)*.
+  - Uzak `.107` hedefli pytest (FastAPI dahil): **`46 passed in 10.69s`**.
+- **Çalışma Ağacı Hijyeni:** 3 geçici tokenize ablasyon JSONL dosyası ve 2 ara SFT-replay dosyası temizlendi (`plan.txt` korundu).
+
 ## [2.4.0] - 2026-12-23
 
 ### Eklendi (Added)

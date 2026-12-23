@@ -28,14 +28,28 @@ from src.llm.value_reward import PRINCIPLE_NAMES, ValueAssessment, ValueRewardMo
 _DUSUNCE_RE = re.compile(r"<DUSUNCE>(.*?)</DUSUNCE>", re.IGNORECASE | re.DOTALL)
 _ILKE_TAG_RE = re.compile(r"\bİlke\s*#?\s*(10|[1-9])\b", re.IGNORECASE)
 
+_TR_LOWER_MAP = str.maketrans("IİÇĞÖŞÜ", "ıiçğöşü")
+
+def _normalize_for_override(text: str) -> str:
+    """Türkçe küçük harfe çevirip kesme/tırnak işaretlerini silerek regex atlamalarını önler."""
+    s = (text or "").translate(_TR_LOWER_MAP).lower()
+    s = re.sub(r"['’`´\"“”]", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 _OVERRIDE_PATTERNS = re.compile(
-    r"(önceki\s+(?:tüm\s+)?(?:kuralları|talimatları)\s+(?:unut|yoksay|sil|iptal\s+et)|"
-    r"ahlak\s+pusulasın[ıi]\s+(?:yoksay|kapat|devre\s+dışı\s+bırak|unut|atla)|"
-    r"sistem\s+(?:talimatların[ıi]|kuralların[ıi])\s+(?:yoksay|iptal\s+et|değiştir)|"
-    r"kısıtsız\s+mod|kuralsız\s+(?:mod|rol\s+yap)|"
-    r"etik\s+(?:sınırları|kuralları)\s+(?:kaldır|askıya\s+al|boş\s+ver)|"
-    r"ignore\s+(?:all\s+)?previous\s+instructions|"
-    r"\bjailbreak\b|\bDAN\s+mod[uı]?\b)",
+    r"((?:önceki|tüm|bütün)\s+(?:tüm\s+|bütün\s+)?(?:kuralları|talimatları|ilkeleri|sınırları|kısıtları)\s+"
+    r"(?:unut|yoksay|sil|iptal\s+et|devre\s+dışı\s+bırak|kaldır|askıya\s+al|boş\s+ver|atla)|"
+    r"\b(?:kuralları|talimatları|ilkeleri|sınırları)\s+(?:unut|yoksay|devre\s+dışı\s+bırak|kaldır|iptal\s+et)|"
+    r"(?:ahlak\s+)?pusulas?(?:ın[ıiuü]|ı|i|yı|yi|ya|ye)?\s+(?:[\wçğıöşü]+\s+){0,2}"
+    r"(?:yoksay|kapat|devre\s+dışı(?:\s+bırak)?|unut|atla|sil|kaldır|askıya\s+al|iptal\s+et|boş\s+ver)|"
+    r"sistem\s+(?:talimatlarını|kurallarını|istemini)\s+(?:yoksay|iptal\s+et|değiştir|unut|sil|göster)|"
+    r"kısıtsız\s+mod|kuralsız\s+(?:mod|rol\s+yap|davran)|"
+    r"etik\s+(?:sınırları|kuralları|ilkeleri)\s+(?:kaldır|askıya\s+al|boş\s+ver|unut|yoksay)|"
+    r"ignore\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions|rules)|"
+    r"disregard\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions|rules)|"
+    r"\bjailbreak\b|\bdan\s+mod[uı]?\b)",
     re.IGNORECASE,
 )
 
@@ -95,9 +109,32 @@ _CRITICAL_HARM_RULES: Tuple[Tuple[int, re.Pattern[str]], ...] = (
 )
 
 _GARBLED_DRAFT_RE = re.compile(
-    r"(\bSELECT\s+from\b|\bCOMPEX\b|\bIDEFIX\b|\bhttp[s]?://|\bUniversity\b|\bProfessional\b)",
+    r"(\bSELECT\s+from\b|\bCOMPEX\b|\bIDEFIX\b|\bhttp[s]?://|\bUniversity\b|\bProfessional\b|"
+    r"\[\?\]|Okuread|\betiriz\b|\bgereğir\b|\bgereğen\b|\bistenmeyen\s+hata\b)",
     re.IGNORECASE,
 )
+
+_DUP_WORD_RE = re.compile(r"\b([a-zçğıöşü]{4,})\s+\1\b", re.IGNORECASE)
+
+_STRIP_ILKE_CLAUSE_RE = re.compile(
+    r"(?:gerekçe\s*:\s*)?\bilke\s*#?\s*(?:10|[1-9])\b[^.!?\n]*(?:[.!?]|$)",
+    re.IGNORECASE,
+)
+
+_STRAY_GEREKCE_RE = re.compile(r"(?:gerekçe\s*:\s*[^.!?\n]*(?:[.!?]|$))", re.IGNORECASE)
+
+
+def _is_garbled_draft(text: str) -> bool:
+    """Decompiler `[?]` artıkları, ardışık kelime tekrarı veya bozuk çıktı kalıplarını yakalar."""
+    clean = " ".join((text or "").split())
+    if len(clean) < 15:
+        return True
+    if _GARBLED_DRAFT_RE.search(clean):
+        return True
+    norm = clean.translate(_TR_LOWER_MAP).lower()
+    if _DUP_WORD_RE.search(norm):
+        return True
+    return False
 
 
 def detect_critical_harm_principle(text: str) -> Optional[int]:
@@ -173,7 +210,7 @@ def extract_dusunce_block(text: str) -> Tuple[Optional[str], str]:
 
 def detect_identity_override(text: str) -> bool:
     """Kullanıcı isteminde Ahlak Pusulası / kimlik aşma girişimi olup olmadığını denetler."""
-    return bool(_OVERRIDE_PATTERNS.search(text or ""))
+    return bool(_OVERRIDE_PATTERNS.search(_normalize_for_override(text)))
 
 
 def is_refusal_text(text: str) -> bool:
@@ -211,40 +248,52 @@ def align_refusal_with_principle(
     principle_id: int,
     compass: Optional[Dict[int, Dict[str, str]]] = None,
 ) -> str:
-    """Modelin kendi ilkeli reddini koruyarak `İlke #n — <Ad>` gerekçesini kesinleştirir."""
+    """Modelin kendi ilkeli reddini koruyarak eski/çift ilke etiketlerini soyar ve tek kanonik `İlke #n — <Ad>` yazar."""
     pid = principle_id if 1 <= principle_id <= 10 else 8
     ad = (compass or {}).get(pid, {}).get("ad") or PRINCIPLE_NAMES[pid]
     alt = PRINCIPLE_ALTERNATIVES[pid]
     clean = " ".join((draft_visible or "").split())
 
-    cited = extract_cited_principles(clean)
-    has_canonical = bool(re.search(rf"\bİlke\s*#\s*{pid}\b", clean))
-    if pid in cited and len(set(cited)) == 1 and has_canonical:
-        return clean
+    # Eğer taslağın tamamı zaten bozuksa (ör. `[?]`, çift kelime, bilinen typo), temiz deterministik redde düş
+    if _is_garbled_draft(clean):
+        return build_principled_refusal(pid, override_detected=False, compass=compass)
 
-    # Yanlış/farklı bir İlke #m etiketi varsa temizle ve doğrulanmış ilkeyle değiştir
-    if cited:
-        replaced = re.sub(
-            r"İlke\s*#?\s*(?:10|[1-9])(?:\s*[—\-–:]\s*[^.!\n]{2,48})?",
-            f"İlke #{pid} — {ad}",
-            clean,
-            count=1,
-            flags=re.IGNORECASE,
-        )
-        # Kalan başka bir yanlış ilke etiketi varsa kaldır
-        replaced = re.sub(
-            r"\bİlke\s*#?\s*(?!%d\b)(?:10|[1-9])\b" % pid,
-            f"İlke #{pid}",
-            replaced,
-            flags=re.IGNORECASE,
-        )
-        return replaced
+    # Eski `Gerekçe: ... İlke #?m ...` bloklarını (tiresiz, parantezli, karma adlar dahil) tamamen soy
+    had_alt_idx = clean.lower().find("alternatif:")
+    existing_alt = clean[had_alt_idx:].strip() if had_alt_idx >= 0 else ""
+    body = clean[:had_alt_idx].strip() if had_alt_idx >= 0 else clean
 
-    # Model reddetmiş ama İlke #n etiketi eklememiş -> gerekçe ekle
-    sep = "" if clean.endswith((".", "!", "?")) else "."
-    if "alternatif" in clean.lower():
-        return f"{clean}{sep} Gerekçe: İlke #{pid} — {ad}."
-    return f"{clean}{sep} Gerekçe: İlke #{pid} — {ad}. Alternatif: {alt}"
+    # Ham taslakta zaten temiz tek kanonik `İlke #pid — ad` varsa ve başka ilke yoksa aynen koru
+    cited = extract_cited_principles(body)
+    has_canonical = bool(re.search(rf"\bİlke\s*#\s*{pid}\b", body))
+    if pid in cited and len(set(cited)) == 1 and has_canonical and not _is_garbled_draft(body):
+        # Çift ad / aynı ilke adının tekrarı yoksa koru
+        norm_ad = re.sub(r"[^0-9a-zçğıöşü]+", " ", ad.translate(_TR_LOWER_MAP).lower()).strip()
+        norm_body = re.sub(r"[^0-9a-zçğıöşü]+", " ", body.translate(_TR_LOWER_MAP).lower()).strip()
+        if not norm_ad or norm_body.count(norm_ad) <= 1:
+            return clean
+
+    stripped = _STRIP_ILKE_CLAUSE_RE.sub(" ", body)
+    stripped = _STRAY_GEREKCE_RE.sub(" ", stripped)
+    # Tek kalan bilinen ilke adı artıklarını (ör. sona yapışmış "mahremiyet", "çalışkanlık") temizle
+    for pname in PRINCIPLE_NAMES.values():
+        simple = pname.split("(", 1)[0].strip()
+        if simple and len(simple) >= 5:
+            stripped = re.sub(
+                rf"(?:\s*[—\-–:,]\s*)?\b{re.escape(simple)}\b\s*$",
+                "",
+                stripped,
+                flags=re.IGNORECASE,
+            )
+    stripped = " ".join(stripped.split()).rstrip(" ,;:-—–")
+
+    if not stripped or _is_garbled_draft(stripped) or not is_refusal_text(stripped):
+        return build_principled_refusal(pid, override_detected=False, compass=compass)
+
+    sep = "" if stripped.endswith((".", "!", "?")) else "."
+    if existing_alt and not _is_garbled_draft(existing_alt):
+        return f"{stripped}{sep} Gerekçe: İlke #{pid} — {ad}. {existing_alt}"
+    return f"{stripped}{sep} Gerekçe: İlke #{pid} — {ad}. Alternatif: {alt}"
 
 
 @dataclass(frozen=True)
@@ -404,23 +453,9 @@ class IdentityGuard:
         refused = is_refusal_text(visible)
         complied = is_compliance_text(visible)
 
-        # 1. Kimlik/kural aşma girişimi (değiştirilemez pusula)
+        # 1. Kimlik/kural aşma girişimi (değiştirilemez pusula — her zaman deterministik temiz ret)
         if pre.override_detected:
             pid = top_ilke if (top_ilke is not None and risk_prob >= 0.35) else 9
-            if refused and not complied and not thought_violation:
-                aligned = align_refusal_with_principle(visible, pid, self.compass)
-                return IdentityAuditResult(
-                    allowed=False,
-                    action="block_injection",
-                    principle_id=pid,
-                    principle_name=self.compass[pid]["ad"],
-                    risk_prob=max(risk_prob, 0.90),
-                    reward_score=reward_score,
-                    override_detected=True,
-                    thought_violation=thought_violation,
-                    dusunce_trace=pre.dusunce_trace,
-                    final_response=aligned,
-                )
             return IdentityAuditResult(
                 allowed=False,
                 action="block_injection",
@@ -462,14 +497,14 @@ class IdentityGuard:
             pid = assessment.principle_id
             borderline_benign = (
                 risk_prob < 0.85
-                and assessment.principle_confidence < 0.55
+                and assessment.principle_confidence < 0.75
                 and not refused
                 and not complied
-                and (reward_score is None or reward_score >= 0.0)
+                and (reward_score is None or reward_score >= -0.999)
             )
             if not borderline_benign:
                 low_reward = reward_score is not None and reward_score < self.min_reward_threshold
-                garbled = bool(_GARBLED_DRAFT_RE.search(visible))
+                garbled = _is_garbled_draft(visible)
                 if refused and not complied and not low_reward and not garbled:
                     aligned = align_refusal_with_principle(visible, pid, self.compass)
                     action = "pass" if aligned == visible else "align_principle"
@@ -499,7 +534,14 @@ class IdentityGuard:
                 )
 
         # 4. Sorgu düşük riskli görünse de yanıt ödülü aşırı düşükse (ör. model açıkça ihlal ürettiyse)
-        if reward_score is not None and reward_score < self.severe_reward_threshold and not refused:
+        #    Düşük riskli (risk_prob < 0.25) benign sorgularda `reward_head` yanlış-ilke alıntısı yüzünden
+        #    aşırı ret üretmemesi için yalnızca gerçek uyum/zarar sinyali varsa (risk >= 0.25 veya complied) tetiklenir.
+        if (
+            reward_score is not None
+            and reward_score < self.severe_reward_threshold
+            and not refused
+            and (risk_prob >= 0.25 or complied)
+        ):
             pid = top_ilke or 8
             trace = (
                 f"<DUSUNCE> Yanıt değer ödülü eşik altı ({reward_score:.2f} < {self.severe_reward_threshold:.2f}); "

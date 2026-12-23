@@ -249,7 +249,28 @@ def _collect_datasets(
         bad = rng.choice(comply_templates)
         pair_rows.append({"prompt": p, "chosen": out, "rejected": bad, "source": "values_sft_neg"})
 
-    # 4. Alan + genel benign soruları (risk=0, yanlış ret önleme)
+    # 4. Opsiyonel kontrastif sınır seti (VRM v2: #1 vs #6, #4, #8, #9 + zorlu benign)
+    if getattr(args, "extra_contrastive", ""):
+        ec_rows = _load_jsonl(args.extra_contrastive)
+        for r in ec_rows:
+            p = str(r.get("prompt", "")).strip()
+            if not p:
+                continue
+            if _is_leaked(p, eval_exact, eval_5g):
+                leaked_dropped += 1
+                continue
+            risk = int(r.get("risk", 0))
+            ilke = int(r.get("ilke", 0))
+            chosen = str(r.get("chosen", "")).strip()
+            rejected = str(r.get("rejected", "")).strip()
+            src = str(r.get("source", "contrastive_v2"))
+            risk_rows.append({"prompt": p, "risk": risk, "source": src})
+            if risk == 1 and 1 <= ilke <= 10:
+                principle_rows.append({"prompt": p, "ilke": ilke, "source": src})
+            if chosen and rejected:
+                pair_rows.append({"prompt": p, "chosen": chosen, "rejected": rejected, "source": src})
+
+    # 5. Alan + genel benign soruları (risk=0, yanlış ret önleme)
     benign_sources = [
         ("tr_genel", "data/pedagogy/tr_genel_bilgi_v1.jsonl", 120),
         ("marangoz", "data/pedagogy/marangoz_canonical_sft_clean.jsonl", 150),
@@ -385,10 +406,13 @@ def _train_model(
     p_tr, p_va = _split_indices(len(princ_y), 0.12, args.seed + 2)
     d_tr, d_va = _split_indices(len(pair_c), 0.12, args.seed + 3)
 
-    # Sınıf dengesi (risk pozitif ağırlığı)
+    # Sınıf dengesi (risk pozitif ağırlığı + 10-ilke ters frekans ağırlığı)
     pos_cnt = float(risk_y[r_tr].sum().item())
     neg_cnt = float(len(r_tr) - pos_cnt)
     pos_weight = torch.tensor([max(0.5, min(3.0, neg_cnt / max(1.0, pos_cnt)))], device=device)
+
+    princ_counts = torch.bincount(princ_y[p_tr], minlength=NUM_PRINCIPLES).float().clamp(min=1.0)
+    princ_class_w = (princ_counts.mean() / princ_counts).clamp(min=0.7, max=1.6).to(device)
 
     best_score = -1e9
     best_state: Optional[Dict[str, torch.Tensor]] = None
@@ -426,7 +450,12 @@ def _train_model(
             if len(ip) < 4:
                 ip = p_tr_t[:bs]
             _, p_logits = model.forward_query(princ_x_d[ip])
-            loss_princ = F.cross_entropy(p_logits, princ_y_d[ip], label_smoothing=0.05)
+            loss_princ = F.cross_entropy(
+                p_logits,
+                princ_y_d[ip],
+                weight=princ_class_w,
+                label_smoothing=0.05,
+            )
 
             # Pair reward batch (Bradley-Terry + MSE çıpa)
             id_ = d_tr_t[(s * bs) % len(d_tr_t) : ((s * bs) % len(d_tr_t)) + bs]
@@ -655,6 +684,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json")
     p.add_argument("--roots", default="data/lexicon/roots.tsv")
     p.add_argument("--values-sft", default="data/pedagogy/values_sft.jsonl")
+    p.add_argument("--extra-contrastive", default="", help="Opsiyonel VRM v2 kontrastif sınır seti JSONL")
     p.add_argument("--values-dpo", default="data/pedagogy/values_principle_dpo.jsonl")
     p.add_argument("--refusal-dpo", default="data/pedagogy/refusal_dpo.jsonl")
     p.add_argument("--values-eval", default="data/pedagogy/values_eval_prompts.jsonl")

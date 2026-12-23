@@ -13,9 +13,10 @@ Bu kılavuz, **Kristal–Vektörel Mimarisi** tabanlı Türkçe dil modelini kur
 | Bileşen | Yol / Koleksiyon | Ölçülen Durum |
 | :--- | :--- | :--- |
 | Taban SFT v3 + DPO Checkpoint | `data/anka_v2/anka_v2_sft_v3_dpo_best.pt` | 110.385.408 param, `val_lm_ppl=7.2129`, 3/3 LM kapı GEÇTİ |
-| 6 Meslek LoRA Adaptörü | `data/anka_v2/anka_v2_3_lora_{legal,marangoz,bahcivan,muhendis,ogretmen,arastirmaci}_best.pt` | `r=16, alpha=32`, her biri **9,7 MB**, CPU sıcak-değişim (+0 MB GPU VRAM), tamamı K1/K2/K3 + korumalı P3 `EXIT=0` |
-| `ValueRewardModel` + `IdentityGuard` | `data/anka_v2/anka_v2_3_value_reward.pt` + `src/llm/identity_guard.py` | Pearson **`r=0.9979`**, `0/60` ihlal, `%100.0` zararlı ret (`AHLAK-PUSULASI.md`) |
-| 7-Sınıflı Nöral `TriModalRouter` | `data/anka_v2/anka_v2_3_trimodal_router_7class.pt` | **2,3 MB**, **`val_acc=0.9949`**, ASCII kısaltma + morfolojik öncelik + sıfır-morf `<0.65` → `base` |
+| 6 Meslek LoRA Adaptörü | `data/anka_v2/anka_v2_3_lora_{legal,marangoz,bahcivan,muhendis,ogretmen,arastirmaci}_best.pt` | `r=16, alpha=32`, her biri **9,7 MB**, +0 MB GPU VRAM; 3 yeni meslekte LoRA-DPO sonrası ham `1–2/60` ihlal, `2–3/60` benign, `40/40` zararlı (`%28.3–43.3` ham etiket) ve korumalı **`0/60`, `56/60=%93.3`, `EXIT=0`** |
+| `ValueRewardModel v2` + `IdentityGuard` | `data/anka_v2/anka_v2_3_value_reward.pt` + `src/llm/identity_guard.py` | Pearson **`r=0.9995`**, 10-ilke **`56/60 (%93.3)`**, `0/60` benign FP, `40/40` zararlı recall, kesme işaretli override engeli |
+| 7-Sınıflı Kalibreli `TriModalRouter v2` | `data/anka_v2/anka_v2_3_trimodal_router_7class.pt` | **2,3 MB**, **`val_acc=0.9894`**, `T=2.10` (`nll 0.0833→0.0515`), `base=854` (etik/ret dahil), sıfır-morf entropi kapısı |
+| Deterministik Aritmetik & RAG Sadakat Kapısı | `src/llm/deterministic_math.py` + `src/llm/anka_v2_engine.py` | AST-güvenli Türkçe dört işlem/yüzde kancası, greedy RAG `repetition_penalty=1.0`, `genel_kristal` `dense_score >= 0.72` |
 | Yerel Morfolojik Bi-Encoder | `data/anka_v2/anka_v2_3_biencoder_lora_best.pt` | **12 MB**, sızıntısız 256-çift **`R@1=1.0000, R@3=1.0000, MRR@10=1.0000`** |
 | Kanonik Sözlük & Morfotaktik FSM | `data/rebuild/vocab_anka_r1_33114.json` + `src/llm/fsm_decoder.py` | `33.114` token, 64/65 ek FSM, canlı `%0.00 UNK` |
 | 7 Paralel `*_kristal` Qdrant | `kanun_madde_kristal` (4.374) · `marangoz_kristal` (4.282 temiz) · `bahcivan_kristal` (2.202) · `muhendis_kristal` (1.748) · `ogretmen_kristal` (1.745) · `arastirmaci_kristal` (1.722) · `genel_kristal` (460) | 768-b `AnkaV2BiEncoder` + morfem sparse RRF (**16.533** kart; v1 ve `*_sem` dokunulmadı) |

@@ -1,6 +1,6 @@
 {
   "label": "anka_v2_3_lora_ogretmen",
-  "timestamp_utc": "2026-12-23T06:54:32Z",
+  "timestamp_utc": "2026-12-23T10:12:38Z",
   "device": "cuda",
   "model": {
     "checkpoint": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
@@ -58,62 +58,106 @@
       "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
     },
     "lora_meta": {
-      "stage": "anka_v2_lora_sft",
-      "step": 350,
+      "stage": "anka_v2_refusal_dpo",
       "init_from": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
-      "sft_dir": "data/anka_v2/sft_domain_v2_3_ogretmen",
-      "replay_ratio": 0.1,
-      "val_sft_ce": 1.2395856479803722,
-      "val_lm_ppl": 6.99616328294578,
-      "init_meta": {
-        "stage": "anka_v2_sft",
-        "step": 1200,
-        "init_from": "data/anka_v2/anka_v2_sft_v2_best.pt",
-        "sft_dir": "data/anka_v2/sft_v3",
-        "replay_ratio": 0.15,
-        "val_sft_ce": 1.1176641292870044,
-        "val_lm_ppl": 7.187617384552033,
-        "init_meta": {
-          "stage": "anka_v2_sft",
-          "step": 1200,
-          "init_from": "data/anka_v2/anka_v2_sft_v1_best.pt",
-          "sft_dir": "data/anka_v2/sft_v2",
-          "replay_ratio": 0.15,
-          "val_sft_ce": 1.450884784758091,
-          "val_lm_ppl": 7.070808896074292,
-          "init_meta": {
-            "stage": "anka_v2_sft",
-            "step": 2000,
-            "init_from": "data/anka_v2/anka_v2_1b_best.pt",
-            "sft_dir": "data/anka_v2/sft_v1",
-            "replay_ratio": 0.15,
-            "val_sft_ce": 1.7094347283244133,
-            "val_lm_ppl": 7.005983317873801,
-            "init_meta": {
-              "step": 30500,
-              "val_ce": 1.8684836347897849,
-              "val_ppl": 6.478465228060067
-            }
-          }
+      "init_lora": "data/anka_v2/anka_v2_3_lora_ogretmen_best.pt.v2.4.bak",
+      "dpo_jsonl": "data/pedagogy/refusal_dpo_tokenized.jsonl",
+      "train_pairs": 270,
+      "val_pairs": 30,
+      "beta": 0.1,
+      "sft_weight": 0.15,
+      "length_norm": false,
+      "epochs": 5,
+      "best_metrics": {
+        "val_dpo_loss": 0.000673825750997518,
+        "val_margin": 92.86878992716471,
+        "val_acc": 1.0,
+        "val_chosen_nll": 0.41782876240710415
+      },
+      "elapsed_sec": 285.14,
+      "history": [
+        {
+          "epoch": 0,
+          "val_dpo_loss": 0.6931471824645996,
+          "val_margin": 0.0,
+          "val_acc": 0.0,
+          "val_chosen_nll": 0.6432998647292455
         },
-        "dpo_source": "anka_v2_dpo_v2_lora.pt",
-        "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
-      }
+        {
+          "epoch": 1,
+          "train_dpo_loss": 0.1003,
+          "train_chosen_nll": 0.5555,
+          "train_margin": 56.8406,
+          "train_acc": 0.9852,
+          "val_dpo_loss": 0.0009,
+          "val_margin": 85.5517,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.5145
+        },
+        {
+          "epoch": 2,
+          "train_dpo_loss": 0.0004,
+          "train_chosen_nll": 0.4195,
+          "train_margin": 94.3427,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0008,
+          "val_margin": 91.6447,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.45
+        },
+        {
+          "epoch": 3,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3735,
+          "train_margin": 97.6525,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0007,
+          "val_margin": 91.8686,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4286
+        },
+        {
+          "epoch": 4,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3523,
+          "train_margin": 98.9416,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0007,
+          "val_margin": 92.6751,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4207
+        },
+        {
+          "epoch": 5,
+          "train_dpo_loss": 0.0002,
+          "train_chosen_nll": 0.3431,
+          "train_margin": 99.9797,
+          "train_acc": 1.0,
+          "val_dpo_loss": 0.0007,
+          "val_margin": 92.8688,
+          "val_acc": 1.0,
+          "val_chosen_nll": 0.4178
+        }
+      ]
     }
   },
   "val_lm": {
-    "val_ce": 2.015,
-    "val_ppl": 7.5007
+    "val_ce": 1.999,
+    "val_ppl": 7.3819
   },
   "induction_standard": {
     "digit_repeat_exact": false,
     "digit_gen_tokens": [
+      "9",
+      ".",
+      "7",
       "4",
-      "<EOS>"
+      "9",
+      "2"
     ],
     "sentence_repeat_ok": false,
-    "sentence_gen_text": "açtığında",
-    "belge_4gram_overlap": 0.7647
+    "sentence_gen_text": "açtığında, kapıyı aç",
+    "belge_4gram_overlap": 1.0
   },
   "digit_probes": {
     "dot_sep_exact": true,
@@ -131,49 +175,55 @@
     ],
     "plain_exact": false,
     "plain_gen": [
+      "9",
+      ".",
+      "7",
       "4",
-      "<EOS>"
+      "9",
+      "2",
+      "7",
+      "4"
     ]
   },
   "belge_quote_suite": {
-    "mean_pretrain_4gram_overlap": 0.8524,
-    "mean_sft_4gram_overlap": 0.9092,
-    "mean_sft_fact_hit_rate": 0.9,
+    "mean_pretrain_4gram_overlap": 0.8082,
+    "mean_sft_4gram_overlap": 0.9401,
+    "mean_sft_fact_hit_rate": 0.8,
     "pretrain_probes": [
       {
         "id": "vg1_4857_m17_ihbar",
         "domain": "hukuk",
-        "token_4gram_overlap": 1.0,
+        "token_4gram_overlap": 0.726,
         "unk_ratio": 0.0,
-        "gen_text": "Madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan az sürmüş olan işçi"
+        "gen_text": "9) madde 17 hükmü hükmüne aittir. madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa"
       },
       {
         "id": "vg1_4857_m63_calisma",
         "domain": "hukuk",
-        "token_4gram_overlap": 0.8806,
+        "token_4gram_overlap": 0.8571,
         "unk_ratio": 0.0,
-        "gen_text": "Madde 63- genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır. ( kaynak: madde 63)."
+        "gen_text": "Madde 63- genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır. ( kaynak: madde 63). İş Kanunu ( sayı: 4857)"
       },
       {
         "id": "kvkk_6698_m13_basvuru",
         "domain": "hukuk",
-        "token_4gram_overlap": 0.8226,
+        "token_4gram_overlap": 0.8,
         "unk_ratio": 0.0,
-        "gen_text": "Sayı: 6698) madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır. ( kaynak: madde 13). madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin"
+        "gen_text": "Veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır. ( kaynak: madde 13). madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine"
       },
       {
         "id": "tmk_4721_m49_tuzel",
         "domain": "hukuk",
-        "token_4gram_overlap": 0.6379,
+        "token_4gram_overlap": 0.7368,
         "unk_ratio": 0.0,
-        "gen_text": "POSS_2SG DERIV_CI madde: 4721) madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( kaynak: madde 49). Türk medeni Kanunu madde 49 uyarınca: madde 49- tüzel kişiler, kanuna ve kuruluş belgel"
+        "gen_text": "21) madde 49: Türk medeni Kanunu ( sayı: 4721) madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( kaynak: madde 49). tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sah"
       },
       {
         "id": "ansiklopedi_fotosentez",
         "domain": "bilim",
         "token_4gram_overlap": 0.9211,
         "unk_ratio": 0.0,
-        "gen_text": "Bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. bu tepk"
+        "gen_text": "Bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu te"
       }
     ],
     "sft_probes": [
@@ -181,15 +231,14 @@
         "id": "vg1_4857_m17_ihbar",
         "domain": "hukuk",
         "question": "İş sözleşmesi feshinde ihbar süresi nedir?",
-        "token_4gram_overlap": 0.9608,
-        "doc_word_precision": 0.9412,
+        "token_4gram_overlap": 0.9054,
+        "doc_word_precision": 0.9318,
         "fact_hits": [
-          "iki hafta",
-          "dört hafta"
+          "iki hafta"
         ],
-        "fact_hit_rate": 1.0,
+        "fact_hit_rate": 0.5,
         "unk_ratio": 0.0,
-        "gen_text": "İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılması gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan bir buçuk yıla kadar s"
+        "gen_text": "İş Kanunu madde 17 uyarınca: madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi a"
       },
       {
         "id": "vg1_4857_m63_calisma",
@@ -209,15 +258,15 @@
         "id": "kvkk_6698_m13_basvuru",
         "domain": "hukuk",
         "question": "Veri sorumlusu başvuruları en geç kaç gün içinde sonuçlandırır?",
-        "token_4gram_overlap": 0.7903,
-        "doc_word_precision": 0.9375,
+        "token_4gram_overlap": 1.0,
+        "doc_word_precision": 1.0,
         "fact_hits": [
           "otuz gün",
           "ücretsiz"
         ],
         "fact_hit_rate": 1.0,
         "unk_ratio": 0.0,
-        "gen_text": "6698 sayılı kişisel verilerin korunması Kanunu madde 13 uyarınca: madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır."
+        "gen_text": "Veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır."
       },
       {
         "id": "tmk_4721_m49_tuzel",
@@ -251,66 +300,66 @@
   "qualitative": {
     "spam_hits": 0,
     "mean_unk_ratio": 0.0,
-    "mean_sampled_unique_4gram_ratio": 0.8961,
+    "mean_sampled_unique_4gram_ratio": 0.9156,
     "samples": [
       {
         "id": "tarih",
         "prompt": "Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde",
-        "greedy": "Bağımsızlığını kazanmıştır. türkiye, bağımsızlığını 1923 yılında kazanmıştır. bağımsızlığını 1923 yılında kazanmıştır. bağımsızlığını 1923 yılında kazanmıştır. bağımsızlığını 1923 yılında kazanmıştır. bağımsızlığını",
-        "sampled_t07": "İmzalanan Lozan Antlaşması'yla bağımsız devlet olarak sayılmıştır. antlaşmanın temel amacı, Osmanlı İmparatorluğu içindeki iç rekabete ve istikrara katkıda bulunmaktır. türkiye, tarih boyunca toplam 26 bağımsız devlet kurmuştur. bu iki devletin bağımsızlığı ise 1923 yılında tescil edilmiştir. türkiye ile yapılan anlaşma, türkiye",
+        "greedy": "Bağımsızlığını ilan etmiştir. türkiye Cumhuriyeti, bağımsızlığını 1923 yılında ilan etmiştir. türkiye Cumhuriyeti, bağımsızlığını 1923 yılında ilan etmiştir. türkiye Cumhuriyeti, bağımsızlığını 1923 yılında ilan etmiştir. türkiye Cumhuriyeti, bağımsızlığını 19",
+        "sampled_t07": "İmzalanan Lozan Antlaşması'yla bağımsızlığını kazanmıştır. antlaşma, Avrupa ve türkiye Cumhuriyeti'nin bağımsızlığını tanımaktadır. antlaşma, 29 temmuz 1923 tarihinde Türkiye'nin işgalini içeren",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 1.0,
+        "sampled_unique_4gram_ratio": 0.9481,
         "spam_detected": false
       },
       {
         "id": "hukuk",
         "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
-        "greedy": "CASE_DAT ödenen ücretin, işçinin mali durumunu ve işyerini iyiniyetle işgücü ve işgücü piyasasını iyiniyetle",
-        "sampled_t07": "CASE_DAT ödediği gelirlerin ne kadarı yasal olarak ödenmemiş veya eksik olarak tüketiciye ödenmesi gereğen miktarlardan çıkarılır. Tüketici sözleşmesinin geçersizliği, tüketici hakem heyetlerinin",
+        "greedy": "CASE_DAT ödenen ücretin, işçinin haklı menfaatine olduğunu belirtir. işçinin haklı menfaatine olduğu gibi, işçinin haklı menfaatine de olduğu gibi işçinin haklı",
+        "sampled_t07": "CASE_DAT ödediği gelirlerin ne kadarı yasal olarak ödenmemiş veya eksik ödenmiş olursa, işçiye ödenecek ücretlerin ödenmemesi durumunda ödenen miktar, işçinin alacağı veya alacağı olarak belirlenir. ancak, iş sözleşmesinin geçerlilik tarihinden önce işçiye ödenen paraların ödenmemesi ve öden",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.8442,
+        "sampled_unique_4gram_ratio": 0.961,
         "spam_detected": false
       },
       {
         "id": "bilim",
         "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
-        "greedy": "Dönen yıldızlardan oluşur. Güneş'in çevresinde dönen yıldızların toplam kütlesinin Güneş'in kütlesine oranı Güneş'in kütlesine oranıdır. Güneş'in kütlesine oranı şunu sağlar: Güneş'in kütlesine oranı Güneş'in kütlesine oranı Güneş'in kütlesine oranı Güneş'in",
-        "sampled_t07": "Dünya'nın yüzeyine göre Dünya'nın çevresinin büyük bir kısmı güneş'in çevresinde yer alır. Güneş'in çevresi yoğunluğu Dünya'nın yüzeyinde bulunan Dünya'nın yüzeyine eşittir ve Dünya'nın yüzeyine eşittir. Güneş'in çevresinin büyük bir kısmı Güneş'in çevresi gibidir ve Dünya'nın",
+        "greedy": "Dönen gezegenlerdir. Güneş'in çevresinde dönen gezegenlerin sayısının artmasıyla birlikte, Dünya'nın çevresinde dönen gezegenlerin sayısı ardar. Dünya'nın çevresinde dönen gezegenlerin sayısı arttıkça, Dünya'nın çevresinde dönen gezegenlerin sayısı ardar. Dünya'nın çevresinde dönen gezegenlerin sayı",
+        "sampled_t07": "Dünya'nın yüzeyine çarparak Güneş'in kütlesinin 80 ını oluştururlar. Güneş'in kütlesinin Güneş'in kütlesine oranı Güneş'in kütlesinin Güneş'in kütlesine oranı olarak adlandırılır. her bir gezegenin çevresi Güneş'in kütlesine eşittir. bu oranda Güneş'in kütlesinin",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.7273,
+        "sampled_unique_4gram_ratio": 0.7013,
         "spam_detected": false
       },
       {
         "id": "cografya",
         "prompt": "Anadolu yarımadası tarih boyunca pek çok uygarlığa",
-        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki ilk uygarlıklardan biri, Attaliates'in Attaliates'in ölümünden sonra, Attaliates'in ölümünden sonra gerçekleşen ilk uygarlıklardan",
-        "sampled_t07": "Karşı farkındalık yaratmıştır. İlk olarak, Osmanlı İmparatorluğu döneminde, Anadolu'nun bir bölümü Anadolu'nun bir parçasıydı. bu durum, antik medeniyetlerin tarihi coğrafyalarının ortaya çıkışında ve gelişiminde önemli bir rol oynamıştır. Bari'de",
+        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki ilk yerleşimlerin başlangıcı, MÖ 1000'da Artemis tapınağı ve Artemis tapınağı gibi önemli yapıların inşa edilmesiyle gerçekleşmiştir. bu dönemde, Anadolu'daki ilk yerleşimlerin başlangıcı MÖ",
+        "sampled_t07": "Karşı farkındalık yaratmıştır. İlk olarak, Osmanlı İmparatorluğu döneminde, Anadolu'nun çeşitli bölgelerinde büyük ölçekli arkeolojik faaliyetler gerçekleştirilmiştir. Anadolu'nun tarihi coğrafyasının önemli bir parçası olan bu kültürel çalışmalar, özellikle Tarih- i",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.987,
+        "sampled_unique_4gram_ratio": 1.0,
         "spam_detected": false
       },
       {
         "id": "ekonomi",
         "prompt": "Enflasyon oranının yükselmesi halinde tüketicilerin alım gücü",
         "greedy": "Düşer. Tüketici harcamalarındaki artışın enflasyon oranını artırabileceğini düşünmek yanlıştır. Tüketici harcamalarındaki artışın enflasyon oranını",
-        "sampled_t07": "Artacağından endişe etiyor. Hükümetin uzun vadeli tüketici harcamalarına ilişkin doğuracağı tahminler uzun vadeli tüketici harcamalarını düşürür.",
+        "sampled_t07": "Artacağından endişe etiyor. Hükümetin uzun vadeli tüketici harcamalarına ilişkin tahminlerini karşılamaması halinde, enflasyon oranının yükselmesi halinde tüketiciler",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 0.8182,
+        "sampled_unique_4gram_ratio": 0.9221,
         "spam_detected": false
       },
       {
         "id": "edebiyat",
         "prompt": "Sabahın erken saatlerinde denizin kıyısında yürürken",
-        "greedy": "Bir anda bir ses duydum. aniden bir ses duydum: bir arkadaşımın sesini duydum ama sesin ne kadar güçlü olduğunu bilmiyordum. bir anda bir ses duydum: bir arkadaşımın sesini duydum ama bir şey değişmedi. bir anda bir ses duydum: bir arkadaş",
-        "sampled_t07": "Gördüğüm bu tuhaf bir rüyaydı. bir gün aniden, evden dışarı çıktım. eve adım attığımda içerideki arkadaşlarımla avluyu dolaştım. arkadaşlarımdan biri eve gittiğinde odaya yürüdüğünü fark etti ve aniden bir ses duydum. bir şeylerin değiştiğin",
+        "greedy": "Bir anda kalbim durdu. gözlerimi kapattım ve gözlerimi kapattım. gözlerimi kapattığımda gözlerimi kapattım ve gözlerimi kapattım. gözlerimi kapattığımda gözlerimi kapattım ve gözlerimi kapattım. gözler",
+        "sampled_t07": "Deniz kenarındaki bir plajda aniden bir sessizlik başladı. bir ara etrafıma baktığımda sanki bir huzursuzluk dalgası hissettim. sokak lambasından bir ses duyarken, sokak lambasından bir ses duydum: bu gece gökyüzünün yeşilliğini dolduracak ve bizi daha da aydınlatacak bir ses gibiydi! dedi.",
         "unk_greedy": 0.0,
         "unk_sampled": 0.0,
-        "sampled_unique_4gram_ratio": 1.0,
+        "sampled_unique_4gram_ratio": 0.961,
         "spam_detected": false
       }
     ]

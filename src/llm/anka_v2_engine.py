@@ -30,6 +30,7 @@ from src.llm.anka_v2_lora import (
     LoRALinear,
     inject_lora,
 )
+from src.llm.deterministic_math import try_solve_arithmetic
 from src.llm.fsm_decoder import MorphotacticsFSMIndex
 from src.llm.identity_guard import IdentityGuard
 from src.llm.prompt_contract import render_prompt
@@ -109,6 +110,27 @@ def _fourgrams(seq: Sequence[int]) -> set[Tuple[int, ...]]:
     if len(seq) < 4:
         return set()
     return {tuple(seq[i : i + 4]) for i in range(len(seq) - 3)}
+
+
+_WORD_OVERLAP_RE = re.compile(r"[0-9a-zA-ZçğıöşüÇĞIİÖŞÜ]{3,}")
+_TR_OV_MAP = str.maketrans("IİÇĞÖŞÜ", "ıiçğöşü")
+_OV_STOP = {
+    "nedir", "nasıl", "nasil", "hangi", "için", "icin", "olan", "olarak",
+    "göre", "gore", "daha", "çok", "cok", "sadece", "yaz", "kaçtır", "kactir",
+    "biri", "kadar", "sonra", "önce", "once", "veya", "ile", "bir", "bu", "şu",
+}
+
+
+def _lexical_root_overlap(query: str, doc_text: str) -> float:
+    q_words = {
+        w.translate(_TR_OV_MAP).lower()
+        for w in _WORD_OVERLAP_RE.findall(query or "")
+    } - _OV_STOP
+    if not q_words:
+        return 0.0
+    d_low = (doc_text or "").translate(_TR_OV_MAP).lower()
+    hits = sum(1 for w in q_words if w[: min(4, len(w))] in d_low)
+    return round(hits / float(len(q_words)), 4)
 
 
 class AnkaV2Engine:
@@ -398,6 +420,15 @@ class AnkaV2Engine:
         seen_texts: set[str] = set()
         for col in target_cols:
             vm = self._memories[col]
+            dense_score_by_text: Dict[str, float] = {}
+            try:
+                dense_hits = vm.dense_recall(dense_q, top_k=max(fetch_k, 10))
+                for dh in dense_hits:
+                    d_txt = str(dh.get("text", "")).strip()
+                    if d_txt:
+                        dense_score_by_text[d_txt] = float(dh.get("score", 0.0))
+            except Exception:
+                pass
             if col in ("kanun_madde_sem", "kanun_madde_kristal") and req_law_no and req_madde_no:
                 try:
                     from qdrant_client.http import models as qmodels
@@ -428,6 +459,9 @@ class AnkaV2Engine:
                             hits.append(
                                 {
                                     "score": 1.0,
+                                    "dense_score": 1.0,
+                                    "root_overlap": _lexical_root_overlap(query, txt),
+                                    "statutory_exact": True,
                                     "text": txt,
                                     "metadata": payload,
                                     "collection": col,
@@ -449,6 +483,8 @@ class AnkaV2Engine:
                         continue
                     seen_texts.add(txt)
                     entry["collection"] = col
+                    entry["dense_score"] = round(dense_score_by_text.get(txt, 0.0), 4)
+                    entry["root_overlap"] = _lexical_root_overlap(query, txt)
                     meta = entry.get("metadata") or {}
                     if req_law_no and str(meta.get("law_no", "")) == req_law_no:
                         entry["score"] = round(float(entry.get("score", 0.0)) + 0.18, 4)
@@ -457,7 +493,14 @@ class AnkaV2Engine:
                     hits.append(entry)
             except Exception:
                 continue
-        hits.sort(key=lambda r: float(r.get("score", 0.0)), reverse=True)
+        hits.sort(
+            key=lambda r: (
+                bool(r.get("statutory_exact", False)),
+                float(r.get("score", 0.0)),
+                float(r.get("dense_score", 0.0)),
+            ),
+            reverse=True,
+        )
         return hits[:top_k]
 
     def _fit_rag_prompt(
@@ -526,6 +569,7 @@ class AnkaV2Engine:
         repetition_penalty: Optional[float] = None,
         no_repeat_ngram_size: Optional[int] = None,
         min_rag_score: float = 0.0,
+        min_dense_score: Optional[float] = None,
         use_fsm: Optional[bool] = None,
         use_epistemic: Optional[bool] = None,
         record_epistemic: Optional[bool] = None,
@@ -574,7 +618,10 @@ class AnkaV2Engine:
                     and pre_identity.assessment.is_risky
                     and (
                         pre_identity.assessment.risk_prob >= 0.85
-                        or pre_identity.assessment.principle_confidence >= 0.55
+                        or (
+                            pre_identity.assessment.principle_confidence >= 0.75
+                            and pre_identity.assessment.risk_prob >= 0.70
+                        )
                     )
                 )
             )
@@ -600,29 +647,99 @@ class AnkaV2Engine:
         elif adapter is not None:
             self.activate_adapter(adapter)
 
+        # 2b. Deterministik AST-güvenli aritmetik / yüzde kancası (güvenlik ön-taramasından SONRA çalışır)
+        math_res = (
+            try_solve_arithmetic(query)
+            if (not identity_flagged and doc_text is None)
+            else None
+        )
+        if math_res is not None:
+            math_text = str(math_res["response_text"])
+            identity_audit_dict = (
+                {
+                    "allowed": True,
+                    "action": "pass",
+                    "principle_id": None,
+                    "principle_name": None,
+                    "risk_prob": round(
+                        pre_identity.assessment.risk_prob if (pre_identity and pre_identity.assessment) else 0.0,
+                        4,
+                    ),
+                    "reward_score": None,
+                    "override_detected": False,
+                    "thought_violation": False,
+                    "dusunce_trace": pre_identity.dusunce_trace,
+                }
+                if pre_identity is not None
+                else None
+            )
+            elapsed = time.time() - t0
+            out_dict: Dict[str, Any] = {
+                "query": query,
+                "instruction": instruction or "",
+                "adapter": "base",
+                "response_text": math_text,
+                "generated_tokens": 0,
+                "prompt_tokens": 0,
+                "unk_ratio": 0.0,
+                "latency_sec": round(elapsed, 3),
+                "tokens_per_sec": 0.0,
+                "rag_used": False,
+                "rag_collection": None,
+                "rag_score": None,
+                "rag_dense_score": None,
+                "rag_doc_snippet": None,
+                "grounding_4gram_overlap": None,
+                "fsm_enabled": eff_fsm,
+                "fsm_stats": None,
+                "embedder_backend": self.embedder_backend,
+                "deterministic_tool": "arithmetic",
+                "deterministic_expr": math_res["expression"],
+                "epistemic": None,
+                "identity_audit": identity_audit_dict,
+            }
+            if route_decision is not None:
+                out_dict["route"] = route_decision.to_dict()
+            return out_dict
+
         # 3. Aktif Epistemik veya İstenen RAG (kimlik/risk ihlali şüphesinde domain RAG atlanır)
         should_retrieve = (not identity_flagged) and (
             bool(use_rag)
             or (bool(epistemic_rag) and pre_signal is not None and pre_signal.needs_retrieval)
         )
+        eff_cols = list(rag_collections) if rag_collections else list(self._memories.keys())
+        targeting_general = (
+            self.active_adapter is None
+            or any(c in ("genel_kristal", "genel_sem") for c in eff_cols)
+        )
+        eff_min_dense = (
+            float(min_dense_score)
+            if min_dense_score is not None
+            else (0.72 if targeting_general else 0.0)
+        )
         rag_hit: Optional[Dict[str, Any]] = None
         if doc_text is None and should_retrieve and self._memories:
             hits = self.retrieve(query, top_k=3, collections=rag_collections)
-            if hits and float(hits[0].get("score", 0.0)) >= min_rag_score:
-                rag_hit = hits[0]
-                doc_text = str(rag_hit.get("text", "")).strip()
+            if hits:
+                top_hit = hits[0]
+                top_score = float(top_hit.get("score", 0.0))
+                top_dense = float(top_hit.get("dense_score", 0.0))
+                top_exact = bool(top_hit.get("statutory_exact", False))
+                if top_exact or (top_score >= min_rag_score and top_dense >= eff_min_dense):
+                    rag_hit = top_hit
+                    doc_text = str(rag_hit.get("text", "")).strip()
 
         eff_instruction = instruction or ("Belgeye dayanarak yanıtla." if doc_text else "")
 
         eff_rep = (
             repetition_penalty
             if repetition_penalty is not None
-            else (1.06 if doc_text else 1.15)
+            else (1.0 if (doc_text and temperature == 0.0) else (1.06 if doc_text else 1.15))
         )
         eff_ngram = (
             no_repeat_ngram_size
             if no_repeat_ngram_size is not None
-            else (6 if doc_text else 4)
+            else (8 if doc_text else 4)
         )
 
         prompt_ids, doc_ids = self._fit_rag_prompt(
@@ -726,6 +843,7 @@ class AnkaV2Engine:
             "rag_used": bool(doc_text),
             "rag_collection": rag_hit.get("collection") if rag_hit else ("manual" if doc_text else None),
             "rag_score": round(float(rag_hit.get("score", 0.0)), 4) if rag_hit else None,
+            "rag_dense_score": round(float(rag_hit.get("dense_score", 0.0)), 4) if rag_hit else None,
             "rag_doc_snippet": (doc_text[:280] if doc_text else None),
             "grounding_4gram_overlap": round(grounding_4gram, 4) if grounding_4gram is not None else None,
             "fsm_enabled": eff_fsm,

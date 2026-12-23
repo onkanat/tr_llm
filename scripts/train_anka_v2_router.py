@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import random
+import re
 import sys
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import torch
 import torch.nn.functional as F
@@ -33,7 +35,51 @@ from src.llm.router import TriModalRouter
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
 
 
-def _read_queries_from_jsonl(path: str, max_items: int, seed: int) -> List[str]:
+_WORD_RE = re.compile(r"[0-9a-zA-ZçğıöşüÇĞIİÖŞÜ]+")
+
+
+def _norm_words(text: str) -> List[str]:
+    low = (text or "").replace("I", "ı").replace("İ", "i").lower()
+    return _WORD_RE.findall(low)
+
+
+def _fivegrams(text: str) -> Set[Tuple[str, ...]]:
+    ws = _norm_words(text)
+    if len(ws) < 5:
+        return set()
+    return {tuple(ws[i : i + 5]) for i in range(len(ws) - 4)}
+
+
+def _load_eval_filters(paths_csv: str) -> Tuple[Set[str], Set[Tuple[str, ...]]]:
+    exact: Set[str] = set()
+    fgs: Set[Tuple[str, ...]] = set()
+    for one in (p.strip() for p in str(paths_csv).split(",") if p.strip()):
+        if not os.path.isfile(one):
+            continue
+        with open(one, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                q = str(row.get("prompt") or row.get("instruction") or "").strip()
+                if not q:
+                    continue
+                exact.add(" ".join(_norm_words(q)))
+                fgs |= _fivegrams(q)
+    return exact, fgs
+
+
+def _read_queries_from_jsonl(
+    path: str,
+    max_items: int,
+    seed: int,
+    eval_exact: Optional[Set[str]] = None,
+    eval_5g: Optional[Set[Tuple[str, ...]]] = None,
+) -> List[str]:
     paths = [p.strip() for p in str(path).split(",") if p.strip()]
     queries: List[str] = []
     seen: set[str] = set()
@@ -52,7 +98,8 @@ def _read_queries_from_jsonl(path: str, max_items: int, seed: int) -> List[str]:
                 if not isinstance(row, dict):
                     continue
                 q = str(
-                    row.get("soru")
+                    row.get("prompt")
+                    or row.get("soru")
                     or row.get("input")
                     or row.get("user")
                     or row.get("instruction")
@@ -60,6 +107,12 @@ def _read_queries_from_jsonl(path: str, max_items: int, seed: int) -> List[str]:
                 ).strip()
                 if not q or "<BELGE>" in q or len(q) < 6:
                     continue
+                if eval_exact or eval_5g:
+                    norm = " ".join(_norm_words(q))
+                    if eval_exact and norm in eval_exact:
+                        continue
+                    if eval_5g and (_fivegrams(q) & eval_5g):
+                        continue
                 key = q.lower()
                 if key in seen:
                     continue
@@ -72,6 +125,19 @@ def _read_queries_from_jsonl(path: str, max_items: int, seed: int) -> List[str]:
     return queries
 
 
+def _fit_temperature_scaling(logits: torch.Tensor, targets: torch.Tensor) -> float:
+    """Held-out doğrulama NLL değerini en küçükleyen skaler temperature `T ∈ [0.5, 5.0]` bulur."""
+    best_t = 1.0
+    best_nll = float("inf")
+    for step in range(5, 51):
+        t = step / 10.0
+        nll = float(F.cross_entropy(logits / t, targets).item())
+        if nll < best_nll:
+            best_nll = nll
+            best_t = t
+    return round(best_t, 4)
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Anka v2 TriModalRouter eğitim betiği")
     p.add_argument("--checkpoint", required=True, help="Donmuş AnkaV2 taban checkpoint yolu")
@@ -81,6 +147,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument(
         "--base-jsonl",
         default="data/pedagogy/tr_genel_bilgi_v1.jsonl,data/pedagogy/high_school_foundation_dataset.jsonl",
+    )
+    p.add_argument(
+        "--base-extra-jsonl",
+        default="",
+        help="Opsiyonel: etik/ret/genel sorguların 'base' sınıfına yönlenmesini sağlayan ek sıfır-sızıntılı JSONL kaynakları",
+    )
+    p.add_argument(
+        "--eval-exclude-jsonl",
+        default="data/pedagogy/values_eval_prompts.jsonl,data/pedagogy/refusal_eval_prompts.jsonl",
+        help="5-gram ve tam eşleşme sızıntı filtresi uygulanacak donmuş eval dosyaları",
     )
     p.add_argument("--legal-jsonl", default="data/pedagogy/legal_canonical_sft_v3.jsonl")
     p.add_argument("--marangoz-jsonl", default="data/pedagogy/marangoz_canonical_sft.jsonl")
@@ -145,13 +221,35 @@ def train_router(args: argparse.Namespace) -> Dict[str, Any]:
         domain_files["arastirmaci"] = args.arastirmaci_jsonl
     label_map = {name: idx for idx, name in enumerate(expert_names)}
 
+    eval_exact, eval_5g = _load_eval_filters(args.eval_exclude_jsonl)
+
     features_p: List[torch.Tensor] = []
     features_m: List[torch.Tensor] = []
     labels: List[int] = []
     per_domain_counts: Dict[str, int] = {}
 
     for domain, path in domain_files.items():
-        qs = _read_queries_from_jsonl(path, max_items=args.max_per_domain, seed=args.seed)
+        qs = _read_queries_from_jsonl(
+            path,
+            max_items=args.max_per_domain,
+            seed=args.seed,
+            eval_exact=eval_exact,
+            eval_5g=eval_5g,
+        )
+        if domain == "base" and args.base_extra_jsonl:
+            extra_cap = max(1, args.max_per_domain // 2)
+            extra_qs = _read_queries_from_jsonl(
+                args.base_extra_jsonl,
+                max_items=extra_cap,
+                seed=args.seed + 17,
+                eval_exact=eval_exact,
+                eval_5g=eval_5g,
+            )
+            seen_base = {q.lower() for q in qs}
+            for eq in extra_qs:
+                if eq.lower() not in seen_base:
+                    seen_base.add(eq.lower())
+                    qs.append(eq)
         per_domain_counts[domain] = len(qs)
         for q in qs:
             ids = tokenizer.encode(q)
@@ -227,6 +325,9 @@ def train_router(args: argparse.Namespace) -> Dict[str, Any]:
         mv = M_all[val_idx].to(device)
         yv = Y_all[val_idx].to(device)
         v_logits = router.w_g(router.layer_norm(router.w_p(pv) + router.w_m(mv)))
+        calib_temp = _fit_temperature_scaling(v_logits, yv)
+        val_nll_raw = float(F.cross_entropy(v_logits, yv).item())
+        val_nll_cal = float(F.cross_entropy(v_logits / calib_temp, yv).item())
         preds = torch.argmax(v_logits, dim=-1)
         for idx, ename in enumerate(expert_names):
             mask = yv == idx
@@ -243,12 +344,16 @@ def train_router(args: argparse.Namespace) -> Dict[str, Any]:
         "per_domain_counts": per_domain_counts,
         "best_val_acc": round(best_val_acc, 4),
         "per_class_val_acc": per_class_val_acc,
+        "calibration_temperature": calib_temp,
+        "val_nll_raw": round(val_nll_raw, 4),
+        "val_nll_calibrated": round(val_nll_cal, 4),
         "epochs": args.epochs,
     }
     AnkaV2TriModalRouter.save_trained_router(router, args.save_path, extra_meta=meta)
     print(
         f"[ROUTER_V2] Kaydedildi: {args.save_path} | classes={len(expert_names)} | "
-        f"val_acc={best_val_acc:.4f} | per_class={per_class_val_acc} | counts={per_domain_counts}",
+        f"val_acc={best_val_acc:.4f} | T={calib_temp:.2f} (nll {val_nll_raw:.4f}->{val_nll_cal:.4f}) | "
+        f"per_class={per_class_val_acc} | counts={per_domain_counts}",
         flush=True,
     )
     if args.min_val_acc > 0.0 and best_val_acc < args.min_val_acc:
