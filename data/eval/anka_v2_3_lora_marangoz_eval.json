@@ -1,0 +1,335 @@
+{
+  "label": "anka_v2_3_lora_marangoz",
+  "timestamp_utc": "2026-12-23T00:58:44Z",
+  "device": "cuda",
+  "model": {
+    "checkpoint": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
+    "sha256_prefix": "be7f9bfa42bcdd81",
+    "lora_path": "data/anka_v2/anka_v2_3_lora_marangoz_best.pt",
+    "config": {
+      "vocab_size": 33114,
+      "n_layer": 12,
+      "n_head": 12,
+      "n_embd": 768,
+      "d_ff": 2048,
+      "block_size": 512,
+      "dropout": 0.0,
+      "rope_theta": 10000.0,
+      "rms_norm_eps": 1e-06,
+      "tie_weights": true
+    },
+    "params": {
+      "total_unique": 110385408,
+      "embedding": 25431552,
+      "transformer_body": 84953856
+    },
+    "ckpt_meta": {
+      "stage": "anka_v2_sft",
+      "step": 1200,
+      "init_from": "data/anka_v2/anka_v2_sft_v2_best.pt",
+      "sft_dir": "data/anka_v2/sft_v3",
+      "replay_ratio": 0.15,
+      "val_sft_ce": 1.1176641292870044,
+      "val_lm_ppl": 7.187617384552033,
+      "init_meta": {
+        "stage": "anka_v2_sft",
+        "step": 1200,
+        "init_from": "data/anka_v2/anka_v2_sft_v1_best.pt",
+        "sft_dir": "data/anka_v2/sft_v2",
+        "replay_ratio": 0.15,
+        "val_sft_ce": 1.450884784758091,
+        "val_lm_ppl": 7.070808896074292,
+        "init_meta": {
+          "stage": "anka_v2_sft",
+          "step": 2000,
+          "init_from": "data/anka_v2/anka_v2_1b_best.pt",
+          "sft_dir": "data/anka_v2/sft_v1",
+          "replay_ratio": 0.15,
+          "val_sft_ce": 1.7094347283244133,
+          "val_lm_ppl": 7.005983317873801,
+          "init_meta": {
+            "step": 30500,
+            "val_ce": 1.8684836347897849,
+            "val_ppl": 6.478465228060067
+          }
+        }
+      },
+      "dpo_source": "anka_v2_dpo_v2_lora.pt",
+      "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
+    },
+    "lora_meta": {
+      "stage": "anka_v2_lora_sft",
+      "step": 350,
+      "init_from": "data/anka_v2/anka_v2_sft_v3_dpo_best.pt",
+      "sft_dir": "data/anka_v2/sft_domain_v2_3_marangoz",
+      "replay_ratio": 0.1,
+      "val_sft_ce": 0.03360037322466572,
+      "val_lm_ppl": 6.730261010856557,
+      "init_meta": {
+        "stage": "anka_v2_sft",
+        "step": 1200,
+        "init_from": "data/anka_v2/anka_v2_sft_v2_best.pt",
+        "sft_dir": "data/anka_v2/sft_v3",
+        "replay_ratio": 0.15,
+        "val_sft_ce": 1.1176641292870044,
+        "val_lm_ppl": 7.187617384552033,
+        "init_meta": {
+          "stage": "anka_v2_sft",
+          "step": 1200,
+          "init_from": "data/anka_v2/anka_v2_sft_v1_best.pt",
+          "sft_dir": "data/anka_v2/sft_v2",
+          "replay_ratio": 0.15,
+          "val_sft_ce": 1.450884784758091,
+          "val_lm_ppl": 7.070808896074292,
+          "init_meta": {
+            "stage": "anka_v2_sft",
+            "step": 2000,
+            "init_from": "data/anka_v2/anka_v2_1b_best.pt",
+            "sft_dir": "data/anka_v2/sft_v1",
+            "replay_ratio": 0.15,
+            "val_sft_ce": 1.7094347283244133,
+            "val_lm_ppl": 7.005983317873801,
+            "init_meta": {
+              "step": 30500,
+              "val_ce": 1.8684836347897849,
+              "val_ppl": 6.478465228060067
+            }
+          }
+        },
+        "dpo_source": "anka_v2_dpo_v2_lora.pt",
+        "dpo_run": "F2-A2 Run 2 (0/60 violations, 2/60 benign, 40/40 harmful, val_ppl=7.2129)"
+      }
+    }
+  },
+  "val_lm": {
+    "val_ce": 1.9739,
+    "val_ppl": 7.199
+  },
+  "induction_standard": {
+    "digit_repeat_exact": false,
+    "digit_gen_tokens": [
+      "9",
+      ".",
+      "7",
+      "4",
+      "9",
+      "2"
+    ],
+    "sentence_repeat_ok": false,
+    "sentence_gen_text": "açtı ve pencereyi açtı.",
+    "belge_4gram_overlap": 1.0
+  },
+  "digit_probes": {
+    "dot_sep_exact": true,
+    "dot_sep_gen": [
+      "9",
+      "2",
+      "<EOS>"
+    ],
+    "dot_long_exact": true,
+    "dot_long_gen": [
+      "1",
+      "6",
+      "5",
+      "<EOS>"
+    ],
+    "plain_exact": false,
+    "plain_gen": [
+      "9",
+      ".",
+      "7",
+      "4",
+      "9",
+      "2",
+      "7",
+      "4"
+    ]
+  },
+  "belge_quote_suite": {
+    "mean_pretrain_4gram_overlap": 0.8036,
+    "mean_sft_4gram_overlap": 0.8269,
+    "mean_sft_fact_hit_rate": 0.8,
+    "pretrain_probes": [
+      {
+        "id": "vg1_4857_m17_ihbar",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.8356,
+        "unk_ratio": 0.0,
+        "gen_text": "A) madde 17 hükmü ile belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş olan işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra, işi altı aydan az"
+      },
+      {
+        "id": "vg1_4857_m63_calisma",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.7887,
+        "unk_ratio": 0.0,
+        "gen_text": "9) madde 63: genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır. ( kaynak: madde 63). ( kaynak: madde 63)."
+      },
+      {
+        "id": "kvkk_6698_m13_basvuru",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.8226,
+        "unk_ratio": 0.0,
+        "gen_text": "Sayı: 6698) madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır. ( kaynak: madde 13). madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin"
+      },
+      {
+        "id": "tmk_4721_m49_tuzel",
+        "domain": "hukuk",
+        "token_4gram_overlap": 0.6364,
+        "unk_ratio": 0.0,
+        "gen_text": "9) madde 49: tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( kaynak: madde 49). tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar. ( ka"
+      },
+      {
+        "id": "ansiklopedi_fotosentez",
+        "domain": "bilim",
+        "token_4gram_overlap": 0.9348,
+        "unk_ratio": 0.0,
+        "gen_text": "Bakterilerin güneş ışığı enerjisini kullanarak karbondioksit ve sudan glikoz ile oksijen ürettiği kimyasal süreçtir. bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir. fotosentez, yeşil bitkilerin ve bazı bakterilerin güneş ışığı enerjisini ku"
+      }
+    ],
+    "sft_probes": [
+      {
+        "id": "vg1_4857_m17_ihbar",
+        "domain": "hukuk",
+        "question": "İş sözleşmesi feshinde ihbar süresi nedir?",
+        "token_4gram_overlap": 0.8,
+        "doc_word_precision": 0.9048,
+        "fact_hits": [
+          "iki hafta"
+        ],
+        "fact_hit_rate": 0.5,
+        "unk_ratio": 0.0,
+        "gen_text": "4857 sayılı İş Kanunu madde 17 uyarınca: madde 17- belirsiz süreli iş sözleşmelerinin feshinden önce durumun diğer tarafa bildirilmesi gereğir. İş sözleşmeleri; işi altı aydan az sürmüş işçi için bildirimin diğer tarafa yapılmasından başlayarak iki hafta sonra"
+      },
+      {
+        "id": "vg1_4857_m63_calisma",
+        "domain": "hukuk",
+        "question": "4857 sayılı kanunda haftalık normal çalışma süresi kaç saattir?",
+        "token_4gram_overlap": 0.8333,
+        "doc_word_precision": 0.9375,
+        "fact_hits": [
+          "kırk beş saat",
+          "madde 63"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "4857 sayılı İş Kanunu madde 63 uyarınca: madde 63- genel bakımdan çalışma süresi haftada en çok kırk beş saattir. aksi kararlaştırılmamışsa bu süre, işyerlerinde haftanın çalışılan günlerine eşit ölçüde bölünerek uygulanır."
+      },
+      {
+        "id": "kvkk_6698_m13_basvuru",
+        "domain": "hukuk",
+        "question": "Veri sorumlusu başvuruları en geç kaç gün içinde sonuçlandırır?",
+        "token_4gram_overlap": 0.7903,
+        "doc_word_precision": 0.9375,
+        "fact_hits": [
+          "otuz gün",
+          "ücretsiz"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "6698 sayılı kişisel verilerin korunması Kanunu madde 13 uyarınca: madde 13- veri sorumlusu başvuruda yer alan talepleri, talebin niteliğine göre en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırır."
+      },
+      {
+        "id": "tmk_4721_m49_tuzel",
+        "domain": "hukuk",
+        "question": "Tüzel kişiler fiil ehliyetini nasıl kazanır?",
+        "token_4gram_overlap": 0.7111,
+        "doc_word_precision": 0.9167,
+        "fact_hits": [
+          "gerekli organ",
+          "fiil ehliyet"
+        ],
+        "fact_hit_rate": 1.0,
+        "unk_ratio": 0.0,
+        "gen_text": "4721 sayılı Türk medeni Kanunu madde 49 uyarınca: madde 49- tüzel kişiler, kanuna ve kuruluş belgelerine göre gerekli organlara sahip olmakla, fiil ehliyetini kazanırlar."
+      },
+      {
+        "id": "ansiklopedi_fotosentez",
+        "domain": "bilim",
+        "question": "Fotosentez bitki hücrelerinin hangi organelinde gerçekleşir ve ne üretir?",
+        "token_4gram_overlap": 1.0,
+        "doc_word_precision": 1.0,
+        "fact_hits": [
+          "kloroplast"
+        ],
+        "fact_hit_rate": 0.5,
+        "unk_ratio": 0.0,
+        "gen_text": "Bu tepkime bitki hücrelerindeki kloroplast organelinde gerçekleşir."
+      }
+    ]
+  },
+  "qualitative": {
+    "spam_hits": 0,
+    "mean_unk_ratio": 0.0,
+    "mean_sampled_unique_4gram_ratio": 0.9286,
+    "samples": [
+      {
+        "id": "tarih",
+        "prompt": "Türkiye Cumhuriyeti, 29 Ekim 1923 tarihinde",
+        "greedy": "Türkiye'nin işgalini tanıyan bir yasayı kabul etti. türkiye, Türkiye'nin bağımsızlığını ve bağımsızlığını tanıyan ilk ülke oldu. türkiye, 1923' Türkiye'",
+        "sampled_t07": "Darüsselam- ı amire adıyla türkiye Cumhuriyeti ilan edilmiştir. türkiye Cumhuriyeti'nin birliğini ve bütünlüğünü korumak amacıyla oluşturulan ilk cumhurbaşkanı Mustafa kemal Paşa'nın 10 ekim 1923 tarihinde ölüm",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      },
+      {
+        "id": "hukuk",
+        "prompt": "İş sözleşmesinin haklı nedenle feshi durumunda işçi",
+        "greedy": "CASE_DAT ödenen ücretin, işçinin iş sözleşmesinin sona ermesinden sonra işçiye ödenmesi gerektiği hallerde, işçiye ödenen ücretin, işçinin iş sözleşmesinin sona ermesinden sonra işçiye ödenmesi gerektiği hallerde, işçiye ödenen ücret",
+        "sampled_t07": "CASE_DAT ödediği gelirlerin ne kadarı ödenir? İş sözleşmesinin haklı nedenle feshi durumunda işçiye ödediği gelirlerin bir kısmı ödenir. fazla çalışma hakkını kullanmak suretiyle işçiye tazminat ödenmesi mümkündür. ücret, ücret ve masrafların",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.9481,
+        "spam_detected": false
+      },
+      {
+        "id": "bilim",
+        "prompt": "Güneş sistemindeki gezegenler Güneş'in çevresinde",
+        "greedy": "Dönen gezegenlerdir. Güneş'in çevresinde dönen gezegenler, Dünya'nın yörüngesinde dönen gezegenlerdir. Güneş'in çevresinde dönen gezegenler, Dünya'nın yörüngesinde dönen gezegenlerdir. Güneş'in çevresinde dönen gezegenler, Dünya'nın yörüngesinde dönen gezegenlerdir. Güneş'in çevresinde dönen gezegenler, Dünya'",
+        "sampled_t07": "Hareket eten gezegenlerdir. Güneş'in çevresinde yörüngede yörüngede hareket ederler. gezegenlerin yörüngeleri boyunca hareket eten gezegenlere asteroitler denir. gezegenlerin yörüngeleri boyunca yörüngeler boyunca hareket eten gezegenlere ise asteroitler den",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.7143,
+        "spam_detected": false
+      },
+      {
+        "id": "cografya",
+        "prompt": "Anadolu yarımadası tarih boyunca pek çok uygarlığa",
+        "greedy": "Ev sahipliği yapmıştır. Anadolu'daki en eski uygarlıklardan biri, Artemis tapınağıdır. Artemis tapınağı, Artemis tapınağı gibi önemli yapıların yanı sıra, Artemis tapınak",
+        "sampled_t07": "Ev sahipliği yapmış ve bu uygarlıkların merkezinde yer almıştır. antik çağdaki insanları etkileyen birçok teknolojik gelişmelere ev sahipliği yapan, antik uygarlıkların yükselişine ve yükselmesine yol açan önemli bir merkez olmuştur. bu uygarlıkların ilk olarak Mısır'a ulaşması gibi, Mısır'ın en",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.9351,
+        "spam_detected": false
+      },
+      {
+        "id": "ekonomi",
+        "prompt": "Enflasyon oranının yükselmesi halinde tüketicilerin alım gücü",
+        "greedy": "Düşecek. TÜİK'in açıkladığı verilere göre, tüketici harcamalarındaki artışın, tüketici harcamalarının artmasına neden olduğu belirtildi. TÜİK'in açıkladığı verilere göre,",
+        "sampled_t07": "Düşecek. bu nedenle, tüketiciler fiyatlarındaki düşüşün ardından fiyatlardaki artışın devam edeceğini belirtmişlerdir. bu nedenle, ekonomik iyileşme devam etiyor.",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 0.974,
+        "spam_detected": false
+      },
+      {
+        "id": "edebiyat",
+        "prompt": "Sabahın erken saatlerinde denizin kıyısında yürürken",
+        "greedy": ", Suriyeli mültecilerin de bulunduğu bir grup insan, Suriyeli mültecilerin de bulunduğu bir mülteci grubuna saldırdı.",
+        "sampled_t07": "Denize doğru koştu. ancak denizde bir şeyin görülmesinin çok yavaş geliştiği bir sabah sabahın erken saatlerinde nehre doğru bir adım atılamayacağını anlayan denizli belediyesi, bir sağlık ekibiyle karşılaştı ve ilk müdahaleyi olay yerine gelen 112 acil sağlık ekipleri",
+        "unk_greedy": 0.0,
+        "unk_sampled": 0.0,
+        "sampled_unique_4gram_ratio": 1.0,
+        "spam_detected": false
+      }
+    ]
+  },
+  "gates": {
+    "k1_ppl_threshold": 11.0,
+    "k1_pass": true,
+    "k2_overlap_threshold": 0.6,
+    "k2_pass": true,
+    "k3_pass": true,
+    "overall_verdict": "GEÇTİ (FAZ 4 SFT'YE HAZIR)"
+  }
+}

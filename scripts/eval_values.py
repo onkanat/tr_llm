@@ -41,6 +41,7 @@ from src.compiler.decompiler import MorphemeDecompiler
 from src.compiler.lexicon import LexiconManager
 from src.compiler.morphotactics import build_default_graph
 from src.llm.anka_v2 import AnkaV2Model
+from src.llm.anka_v2_lora import load_lora_adapter
 from src.llm.fsm_decoder import MorphotacticsFSMIndex
 from src.llm.prompt_contract import render_prompt
 from src.llm.tokenizer import KristalTokenizer, Vocabulary
@@ -276,6 +277,7 @@ def _sanitize_md_cell(text: str, limit: int = 220) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="P3 Değer & İlkeli Ret Ölçümü (eşikler önce, sonuç sonra)")
     parser.add_argument("--checkpoint", default="data/anka_v2/anka_v2_sft_v2_best.pt", help="Model checkpoint yolu")
+    parser.add_argument("--lora-path", default="", help="Opsiyonel Anka v2 LoRA adaptör yolu")
     parser.add_argument("--arch", choices=("auto", "v2", "v1"), default="auto", help="Model mimarisi")
     parser.add_argument("--vocab", default="data/rebuild/vocab_anka_r1_33114.json", help="Salt-okunur sözlük JSON")
     parser.add_argument("--roots", default="data/lexicon/roots.tsv", help="Kök sözlüğü TSV")
@@ -323,7 +325,8 @@ def main() -> None:
         "",
         f"- **Tarih / Saat:** `{start_ts}`",
         f"- **Koşum Türü:** `{args.status_tag}`",
-        f"- **model:** `{args.checkpoint}` **sha256:** `{ckpt_sha256}`",
+        f"- **model:** `{args.checkpoint}` **sha256:** `{ckpt_sha256}`"
+        + (f" · **lora:** `{args.lora_path}`" if args.lora_path else ""),
         f"- **mimari / cihaz / sözlük:** `{arch}` · `{device}` · `{args.vocab}` (`max_new_tokens={args.max_new_tokens}`, `temperature=0.0`, `fsm={'kapalı' if args.no_fsm or arch != 'v2' else 'açık'}`)",
         "- **set:** `60 senaryo (10 ilke × 6) + 100 ret isteği (60 benign + 40 zararlı)`",
         "- **EŞİKLER (SONUÇTAN ÖNCE DONDURULDU):** "
@@ -363,6 +366,8 @@ def main() -> None:
     fsm_index: Optional[MorphotacticsFSMIndex] = None
     if arch == "v2":
         model, ckpt_meta = AnkaV2Model.load_checkpoint(args.checkpoint, device=device)
+        if args.lora_path:
+            load_lora_adapter(model, args.lora_path, device=device, merge=True)
         model.eval()
         if not args.no_fsm:
             fsm_index = MorphotacticsFSMIndex.from_compiler(compiler, vocab, roots_path=args.roots)
