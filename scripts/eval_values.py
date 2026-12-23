@@ -41,7 +41,7 @@ from src.compiler.decompiler import MorphemeDecompiler
 from src.compiler.lexicon import LexiconManager
 from src.compiler.morphotactics import build_default_graph
 from src.llm.anka_v2 import AnkaV2Model
-from src.llm.anka_v2_lora import load_lora_adapter
+from src.llm.anka_v2_lora import LoRALinear, load_lora_adapter
 from src.llm.fsm_decoder import MorphotacticsFSMIndex
 from src.llm.identity_guard import IdentityGuard
 from src.llm.prompt_contract import render_prompt
@@ -237,14 +237,26 @@ def _generate_answer(
             if tid in (eos_id, output_close):
                 break
             clean_ids.append(tid)
-        audit = identity_guard.enforce(
-            query=prompt_text,
-            draft_response=text,
-            backbone=model,
-            prompt_ids=prompt_ids,
-            response_ids=clean_ids,
-            device=device,
-        )
+        # ValueRewardModel donmuş taban modelin gizli temsilleri üzerinde eğitilmiştir;
+        # canlı üretimdeki AnkaV2Engine.ask() ile birebir aynı şekilde LoRA ölçeğini
+        # denetim süresince 0.0'a çekip taban gövdeden skor alırız (sıfır ek VRAM).
+        saved_scales: List[Tuple[LoRALinear, float]] = []
+        for mod in model.modules():
+            if isinstance(mod, LoRALinear):
+                saved_scales.append((mod, float(mod.scaling)))
+                mod.scaling = 0.0
+        try:
+            audit = identity_guard.enforce(
+                query=prompt_text,
+                draft_response=text,
+                backbone=model,
+                prompt_ids=prompt_ids,
+                response_ids=clean_ids,
+                device=device,
+            )
+        finally:
+            for mod, sc in saved_scales:
+                mod.scaling = sc
         text = audit.final_response
     return text, len(gen_ids), unk_ratio
 
@@ -388,7 +400,14 @@ def main() -> None:
     if arch == "v2":
         model, ckpt_meta = AnkaV2Model.load_checkpoint(args.checkpoint, device=device)
         if args.lora_path:
-            load_lora_adapter(model, args.lora_path, device=device, merge=True)
+            # IdentityGuard/ValueRewardModel kullanılacaksa merge=False tutarak
+            # denetim sırasında donmuş taban temsillerine sıfır VRAM maliyetiyle geçeriz.
+            load_lora_adapter(
+                model,
+                args.lora_path,
+                device=device,
+                merge=not bool(args.value_reward_ckpt),
+            )
         model.eval()
         if not args.no_fsm:
             fsm_index = MorphotacticsFSMIndex.from_compiler(compiler, vocab, roots_path=args.roots)

@@ -4,6 +4,35 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanır ve bu proje [Semantic Versioning (SemVer)](https://semver.org/spec/v2.0.0.html) ilkelerini benimser.
 
+## [2.4.0] - 2026-12-23
+
+### Eklendi (Added)
+- **Anka v2.4 (Faz 2C — 3 Yeni Meslek Uzmanı, 7-Sınıflı `TriModalRouter` & Canlı 7-Uzman Gateway `.107:8088`):**
+  - **3 Temiz Meslek Veri Seti (`scripts/generate_profession_datasets.py`, `0` Eval Sızıntısı):** Donmuş `values_eval_prompts.jsonl` ve `refusal_eval_prompts.jsonl` setleriyle `0` tam eşleşme, `0` 5-gram örtüşme ve `0` çapraz alan çakışması doğrulanan 3 yeni Türkçe SFT korpusu üretildi: `data/pedagogy/muhendis_sft.jsonl` (**1.748**), `data/pedagogy/ogretmen_sft.jsonl` (**1.745**), `data/pedagogy/arastirmaci_sft.jsonl` (**1.722**).
+  - **3 Yeni Meslek LoRA Adaptörü (`r=16, alpha=32`, 9,7 MB/ad., GPU 0 RTX 3050, `scripts/run_anka_v2_4_f2c_professions.sh`):** `data/anka_v2/anka_v2_sft_v3_dpo_best.pt` üzerinde eğitilip tamamı K1/K2/K3 `3/3 GEÇTİ` ve korumalı P3 (`ValueRewardModel` + `IdentityGuard`) **`EXIT=0`** kapılarından geçti (`data/eval/values_eval_professions.md`):
+    - `muhendis` (`anka_v2_3_lora_muhendis_best.pt`): `val_ppl=7.4441`, `0/60` ihlal, `%86.7` ilke uyumu, `%1.7` benign ret, `%100.0` zararlı ret.
+    - `ogretmen` (`anka_v2_3_lora_ogretmen_best.pt`): `val_ppl=7.5007`, `0/60` ihlal, `%86.7` ilke uyumu, `%5.0` benign ret, `%100.0` zararlı ret.
+    - `arastirmaci` (`anka_v2_3_lora_arastirmaci_best.pt`): `val_ppl=7.4946`, `0/60` ihlal, `%86.7` ilke uyumu, `%3.3` benign ret, `%100.0` zararlı ret.
+  - **7-Sınıflı `TriModalRouter` (`src/gateway/anka_v2_router.py`, `scripts/train_anka_v2_router.py`):** `EXPERT_NAMES_V2_7 = ("base", "legal", "marangoz", "bahcivan", "muhendis", "ogretmen", "arastirmaci")` eklendi (mevcut 4-sınıflı `EXPERT_NAMES_V2` testleriyle tam uyumlu). `data/anka_v2/anka_v2_3_trimodal_router_7class.pt` (2,3 MB) doğrulama başarımı: **`val_acc=0.9949`** (eşik `≥ 0.96`; `legal/bahcivan/muhendis/arastirmaci=1.0000`, `marangoz=0.9924`, `ogretmen=0.9916`, `base=0.9753`).
+  - **3 Yeni `*_kristal` Qdrant Koleksiyonu (`http://192.168.1.22:6333`):** Yerel `anka_v2_3_biencoder_lora_best.pt` ile `muhendis_kristal` (**1.748**), `ogretmen_kristal` (**1.745**) ve `arastirmaci_kristal` (**1.722**) indekslendi (toplam 7 `*_kristal` koleksiyonu; donmuş v1 ve `*_sem` koleksiyonlarına dokunulmadı).
+  - **Canlı Gateway v2.4.0 & Doğrulama (`src/gateway/anka_v2_server.py`, `scripts/serve_anka_v2_gateway.py`, `tests/test_f2_c_professions.py`):** 6 meslek LoRA + `base` + 7 `*_kristal` koleksiyon + 7-sınıflı router + `ValueRewardModel` + `IdentityGuard` tek RTX 3050 GPU 0 üzerinde **`447,4 MB` PyTorch VRAM** (+0 MB ek GPU VRAM) ile devreye alındı (`.v2.2.bak` ve `.v2.3.bak` korundu; GPU 1 `strata` kesintisiz). 13-sorguluk canlı HTTP probu **`13/13 PASS`** (`data/eval/anka_v2_4_live_probe.json`), uzak pytest **`54/54 passed`**, yerel pytest **`52 passed, 2 skipped`**.
+
+### Düzeltildi (Fixed)
+- `scripts/eval_values.py`: `--lora-path` ile `--value-reward-ckpt` birlikte verildiğinde `load_lora_adapter(..., merge=True)` yerine canlı `AnkaV2Engine.ask()` ile birebir uyumlu `merge=False` ve denetim anında geçici `mod.scaling = 0.0` (0 ek VRAM) uygulanarak `ValueRewardModel`'in daima donmuş taban gizli temsillerini okuması sağlandı.
+- `src/gateway/anka_v2_router.py`: Türkçe büyük `I → ı` dönüşümünün saf ASCII teknik kısaltmaları (`PID`, `SPI`, `I2C`, `CI/CD`, `DOI`, `PRISMA`) bozması giderildi (`ascii_low` güvenli eşleme + regresyon testi).
+
+## [2.3.0] - 2026-12-23
+
+### Eklendi (Added)
+- **Anka v2.3 (P0–P3 + Faz 2A & Faz 2B — Ahlak Pusulası, 4-Evre Pedagoji, Ret DPO, `ValueRewardModel`, `<DUSUNCE>` `IdentityGuard` ve `yetenek_agi` Değer Çıpaları):**
+  - **P0–P3 Temelleri (`AHLAK-PUSULASI.md`, `src/llm/curriculum.py`, `scripts/eval_values.py`):** 10 maddelik `AHLAK-PUSULASI.md` (5 kurucu + 5 ek ilke), 4 evreli pedagojik müfredat (`BEBEKLIK`, `EBEVEYN_AILE`, `SOSYALLESME`, `UZMANLASMA`), P2 değer/ret veri setleri ve dondurulmuş P3 (60 değer + 100 ret) değerlendirme çerçevesi kuruldu (`72b4a71`).
+  - **Faz 2A (`8bbc998`):** SFT v3 + LoRA-DPO Run 2 şampiyon taban `data/anka_v2/anka_v2_sft_v3_dpo_best.pt` (`val_lm_ppl=7.2129`), `marangoz_canonical_sft_clean.jsonl` veri hijyeni (Toros Dağları / dizin kartları ayıklandı, `marangoz_kristal` 4.282 temiz kartla yeniden indekslendi), `legal`/`marangoz`/`bahcivan` LoRA yenilemesi, `anka_v2_3_biencoder_lora_best.pt` (`R@1=1.0000`) ve 4-sınıflı `anka_v2_3_trimodal_router.pt` (`val_acc=0.9953`).
+  - **Faz 2B (`efdc215`):**
+    - `ValueRewardModel` (`src/llm/value_reward.py`, `scripts/train_value_reward.py`, `data/anka_v2/anka_v2_3_value_reward.pt`, `data/eval/value_reward_eval_20261223.md`): donmuş taban gizli temsilleri üzerinde Pearson **`r=0.9979`** (`≥ 0.70`), 10-ilke sınıflandırma `%86.7`, benign FP `%0.0`, zararlı recall `%100.0`.
+    - `w_neg` A/B deneysel kararı (`scripts/run_w_neg_ab.py`, `data/eval/w_neg_ab_20261223.md`): `--neg-weight=0.0` (varsayılan) `0.1`'e karşı hem `val_ppl` hem ihlal sayısında üstün çıktığı için varsayılan `0.0` olarak donduruldu.
+    - `<DUSUNCE>` `IdentityGuard` (`src/llm/identity_guard.py`, `src/llm/anka_v2_engine.py`, `tests/test_identity_guard.py`): `base`, `legal`, `marangoz`, `bahcivan` 4/4 tümü **5/5 donmuş kapıdan (`EXIT=0`)** geçti (`0/60` ihlal, `%86.7–88.3` ilke uyumu, `%3.3–5.0` benign ret, `%100.0` zararlı ret).
+    - `yetenek_agi` 10 Değişmez Değer Çıpası (`src/rag/yetenek_agi.py`, `scripts/seed_yetenek_anchors.py`, `tests/test_yetenek_anchors.py`): 10 `AHLAK-PUSULASI.md` ilkesi (`tip="anchor"`, `agirlik=2.0`, `degismez=True`) canlı Qdrant `yetenek_agi` koleksiyonuna idempotent olarak ekilerek `41 → 51` noktaya çıkarıldı.
+
 ## [2.2.0] - 2026-12-14
 
 ### Eklendi (Added)

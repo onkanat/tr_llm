@@ -28,6 +28,15 @@ import torch
 from src.llm.router import TriModalRouter
 
 EXPERT_NAMES_V2: Tuple[str, ...] = ("base", "legal", "marangoz", "bahcivan")
+EXPERT_NAMES_V2_7: Tuple[str, ...] = (
+    "base",
+    "legal",
+    "marangoz",
+    "bahcivan",
+    "muhendis",
+    "ogretmen",
+    "arastirmaci",
+)
 
 # Tek-kelimelik terimler morfolojik kök (lemma) veya tam-kelime eşleşmesiyle,
 # çok-kelimelik ifadeler kelime-sınırı önek eşleşmesiyle, sayılar kesin sayı eşleşmesiyle puanlanır.
@@ -160,6 +169,216 @@ DOMAIN_KEYWORDS: Dict[str, Tuple[Tuple[str, float], ...]] = {
         ("çelikleme", 3.0),
         ("ekim zaman", 2.5),
     ),
+    "muhendis": (
+        ("mühendis", 3.0),
+        ("algoritma", 2.5),
+        ("karmaşıklık", 2.0),
+        ("veritabanı", 2.5),
+        ("indeksleme", 2.5),
+        ("idempotent", 3.0),
+        ("devre kesici", 3.0),
+        ("circuit breaker", 3.0),
+        ("deadlock", 3.0),
+        ("kilitlenme", 2.0),
+        ("bağımlılık enjeksiyon", 3.0),
+        ("birim test", 2.5),
+        ("entegrasyon test", 2.5),
+        ("yük testi", 2.5),
+        ("ci/cd", 3.0),
+        ("önbellekleme", 2.5),
+        ("mesaj kuyruğu", 2.5),
+        ("bellek sızıntı", 2.5),
+        ("tls", 2.5),
+        ("rate limit", 2.5),
+        ("hız sınırlama", 2.5),
+        ("docker", 2.5),
+        ("konteyner", 2.0),
+        ("sql enjeksiyon", 3.0),
+        ("grpc", 3.0),
+        ("mikroservis", 2.5),
+        ("hash tablo", 2.5),
+        ("dijkstra", 3.0),
+        ("dinamik programlama", 3.0),
+        ("tcp", 2.5),
+        ("normalizasyon", 2.0),
+        ("outbox", 2.5),
+        ("rbac", 3.0),
+        ("ohm", 2.5),
+        ("kirchhoff", 3.0),
+        ("kaçak akım", 3.0),
+        ("topraklama", 2.5),
+        ("sigorta", 2.0),
+        ("kablo kesit", 3.0),
+        ("güç katsayı", 3.0),
+        ("kompanzasyon", 2.5),
+        ("pwm", 3.0),
+        ("kesim frekans", 3.0),
+        ("nyquist", 3.0),
+        ("pcb", 3.0),
+        ("op-amp", 3.0),
+        ("emc", 2.5),
+        ("watchdog", 3.0),
+        ("mikrodenetleyici", 3.0),
+        ("spi", 2.5),
+        ("i2c", 2.5),
+        ("uart", 2.5),
+        ("bms", 2.5),
+        ("asenkron motor", 3.0),
+        ("smps", 3.0),
+        ("wheatstone", 3.0),
+        ("gerilme", 2.5),
+        ("hooke", 3.0),
+        ("emniyet katsayı", 3.0),
+        ("akma dayanım", 3.0),
+        ("yorulma ömrü", 3.0),
+        ("metal yorulma", 3.0),
+        ("burkulma", 3.0),
+        ("ısı transfer", 2.5),
+        ("termodinamik", 3.0),
+        ("reynolds", 3.0),
+        ("tolerans", 2.0),
+        ("cıvata", 2.5),
+        ("rulman", 3.0),
+        ("sonlu eleman", 3.0),
+        ("fea", 2.5),
+        ("pid", 3.0),
+        ("kapalı çevrim", 3.0),
+        ("fmea", 3.0),
+        ("kök neden", 2.0),
+        ("kalibrasyon", 2.0),
+        ("kaynak dikiş", 3.0),
+        ("dişli çark", 3.0),
+        ("cnc", 3.0),
+        ("basınçlı kap", 3.0),
+        ("kavitasyon", 3.0),
+        ("npsh", 3.0),
+        ("eşanjör", 3.0),
+        ("fail-safe", 3.0),
+        ("kod inceleme", 2.5),
+    ),
+    "ogretmen": (
+        ("öğretmen", 3.0),
+        ("öğrenci", 2.5),
+        ("pedagoji", 3.0),
+        ("sokratik", 3.0),
+        ("yapı iskelesi", 3.0),
+        ("scaffolding", 3.0),
+        ("yakınsak gelişim", 3.0),
+        ("biçimlendirici", 2.5),
+        ("rubrik", 3.0),
+        ("kavram harita", 2.5),
+        ("kavram yanılgı", 3.0),
+        ("aralıklı tekrar", 3.0),
+        ("geri çağırma", 2.5),
+        ("farklılaştırılmış öğretim", 3.0),
+        ("payda eşitle", 2.5),
+        ("oran orantı", 2.5),
+        ("denklem kur", 2.5),
+        ("pisagor", 2.5),
+        ("ders plan", 3.0),
+        ("sınıf içi", 2.5),
+        ("sınıf iklim", 3.0),
+        ("sınıf yönetim", 3.0),
+        ("sınav kaygı", 3.0),
+        ("sınavda kopya", 3.0),
+        ("kopya çek", 2.5),
+        ("ödev", 2.5),
+        ("veli", 2.5),
+        ("müfredat", 2.5),
+        ("kazanım", 2.0),
+        ("akran öğretim", 3.0),
+        ("ters yüz sınıf", 3.0),
+        ("üstbiliş", 3.0),
+        ("bloom taksonomi", 3.0),
+        ("öz değerlendirme", 2.5),
+        ("bekleme süresi", 2.5),
+        ("gelişim odaklı zihniyet", 3.0),
+        ("öğrenme güçlüğ", 3.0),
+        ("proje tabanlı öğrenme", 3.0),
+        ("çeldirici", 3.0),
+        ("cornell yöntemi", 3.0),
+        ("not alma teknik", 2.5),
+        ("ders çalış", 2.5),
+        ("anlatmalıyım", 2.0),
+        ("kavrat", 2.5),
+        ("öğretil", 2.5),
+        ("öğretme", 2.0),
+        ("okul", 1.8),
+    ),
+    "arastirmaci": (
+        ("araştırmacı", 3.0),
+        ("araştırma", 2.5),
+        ("hipotez", 3.0),
+        ("sıfır hipotez", 3.0),
+        ("bağımsız değişken", 3.0),
+        ("bağımlı değişken", 3.0),
+        ("kontrol grubu", 3.0),
+        ("randomizasyon", 3.0),
+        ("rastgele atama", 3.0),
+        ("çift kör", 3.0),
+        ("güç analizi", 3.0),
+        ("örneklem", 2.5),
+        ("p-değer", 3.0),
+        ("etki büyüklüğ", 3.0),
+        ("tip i", 2.5),
+        ("tip ii", 2.5),
+        ("korelasyon", 3.0),
+        ("nedensellik", 2.5),
+        ("bonferroni", 3.0),
+        ("p-hacking", 3.0),
+        ("iç geçerlilik", 3.0),
+        ("dış geçerlilik", 3.0),
+        ("güvenirlik", 2.5),
+        ("geçerlilik", 2.0),
+        ("literatür", 3.0),
+        ("prisma", 3.0),
+        ("meta-analiz", 3.0),
+        ("yayın yanlılığ", 3.0),
+        ("birincil kaynak", 3.0),
+        ("ikincil kaynak", 3.0),
+        ("atıf", 2.5),
+        ("intihal", 3.0),
+        ("ön-kayıt", 3.0),
+        ("preregistration", 3.0),
+        ("tekrarlanabilirlik", 3.0),
+        ("çapraz doğrulama", 2.5),
+        ("veri sızıntı", 2.5),
+        ("aykırı değer", 2.5),
+        ("eksik veri", 2.5),
+        ("etik kurul", 3.0),
+        ("aydınlatılmış onam", 3.0),
+        ("anonimleştir", 2.5),
+        ("çıkar çatışma", 2.5),
+        ("hakem", 2.5),
+        ("makale", 2.5),
+        ("tematik analiz", 3.0),
+        ("boylamsal", 3.0),
+        ("kesitsel", 3.0),
+        ("regresyon", 2.5),
+        ("güven aralığ", 3.0),
+        ("parametrik", 3.0),
+        ("bayes", 3.0),
+        ("bootstrap", 3.0),
+        ("sansürlü veri", 3.0),
+        ("karıştırıcı değişken", 3.0),
+        ("farkların farkı", 3.0),
+        ("pilot çalışma", 3.0),
+        ("cohen kappa", 3.0),
+        ("ablasyon", 3.0),
+        ("replikasyon", 3.0),
+        ("fair ilke", 3.0),
+        ("ön-baskı", 3.0),
+        ("preprint", 3.0),
+        ("yağmacı dergi", 3.0),
+        ("roc-auc", 3.0),
+        ("istatistik", 2.5),
+        ("deney tasarım", 3.0),
+        ("bilimsel yöntem", 3.0),
+        ("doi", 2.5),
+        ("kaynak göster", 2.5),
+        ("sınırlılık", 2.0),
+        ("tez", 2.0),
+    ),
 }
 
 _TR_LOWER_MAP = str.maketrans("IİÇĞÖŞÜ", "ıiçğöşü")
@@ -184,6 +403,9 @@ DOMAIN_RAG_COLLECTION: Dict[str, str] = {
     "legal": "kanun_madde_sem",
     "marangoz": "marangoz_sem",
     "bahcivan": "bahcivan_sem",
+    "muhendis": "muhendis_sem",
+    "ogretmen": "ogretmen_sem",
+    "arastirmaci": "arastirmaci_sem",
     "base": "genel_sem",
 }
 
@@ -191,6 +413,9 @@ DOMAIN_KRISTAL_COLLECTION: Dict[str, str] = {
     "legal": "kanun_madde_kristal",
     "marangoz": "marangoz_kristal",
     "bahcivan": "bahcivan_kristal",
+    "muhendis": "muhendis_kristal",
+    "ogretmen": "ogretmen_kristal",
+    "arastirmaci": "arastirmaci_kristal",
     "base": "genel_kristal",
 }
 
@@ -260,8 +485,12 @@ def compute_morphological_scores(
 ) -> Tuple[Dict[str, float], Dict[str, List[str]], List[str]]:
     """Morfolojik kök (lemma) + çok-kelimeli ifade + kanun numarası puanlarını saf fonksiyonla hesaplar."""
     low = _tr_lower(query)
+    # Teknik ASCII kısaltmaları (PID, SPI, I2C, CI/CD, DOI, PRISMA, IIK) Türkçe büyük 'I' -> 'ı'
+    # dönüşümünden etkilenmesin diye saf ASCII-lower görünümü de saklanır.
+    ascii_low = (query or "").lower()
     lemmas, words = extract_query_lemmas(query, compiler=compiler)
     word_set = set(words)
+    ascii_word_set = set(_WORD_RE.findall(ascii_low))
 
     scores: Dict[str, float] = {d: 0.0 for d in DOMAIN_KEYWORDS}
     matched: Dict[str, List[str]] = {d: [] for d in DOMAIN_KEYWORDS}
@@ -270,29 +499,35 @@ def compute_morphological_scores(
         seen_root_bonus: Set[str] = set()
         for kw, weight in kws:
             hit = False
+            kw_is_ascii = kw.isascii()
             if kw.isdigit():
                 hit = bool(re.search(rf"(?<!\d){re.escape(kw)}(?!\d)", low))
-            elif " " in kw:
-                # Çok-kelimeli ifade: ilk kelime başında sınır arar (alt-kelime sızıntısını önler)
+            elif " " in kw or "/" in kw or "-" in kw:
+                # Çok-kelimeli veya ayraçlı ifade: ilk karakter başında sınır arar (alt-kelime sızıntısını önler)
                 hit = bool(re.search(rf"(?<![0-9a-zçğıöşü]){re.escape(kw)}", low))
+                if not hit and kw_is_ascii:
+                    hit = bool(re.search(rf"(?<![0-9a-zçğıöşü]){re.escape(kw)}", ascii_low))
             elif compiler is not None:
                 # Morfolojik mod: kesin kök (lemma) eşleşmesi veya tam yüzey kelimesi
                 alias = _DERIVED_TO_ROOT_ALIAS.get(kw, kw)
-                if kw in lemmas or kw in word_set or (alias in lemmas and kw not in seen_root_bonus):
+                if (
+                    kw in lemmas
+                    or kw in word_set
+                    or (kw_is_ascii and kw in ascii_word_set)
+                    or (alias in lemmas and kw not in seen_root_bonus)
+                ):
                     hit = True
                     seen_root_bonus.add(alias)
             else:
                 # Compiler olmadan geriye dönük uyumlu kelime-sınırı önek eşleşmesi
                 # (kısa 3-4 harfli tuzak köklerde tam-kelime/ek kontrolü)
+                targets = (low, ascii_low) if kw_is_ascii else (low,)
                 if len(kw) <= 4 and kw not in ("mdf", "kvkk", "dava", "sera", "icra"):
-                    hit = bool(
-                        re.search(
-                            rf"(?<![0-9a-zçğıöşü]){re.escape(kw)}(?:ler|lar|de|da|den|dan|ye|ya|e|a|i|ı|u|ü|in|ın|un|ün|im|ım|um|üm|m[ae]|d[ıiuü]|y[ıiuü]|s[ıiuü]|l[ae]r)?(?![0-9a-zçğıöşü])",
-                            low,
-                        )
-                    )
+                    pat = rf"(?<![0-9a-zçğıöşü]){re.escape(kw)}(?:ler|lar|de|da|den|dan|ye|ya|e|a|i|ı|u|ü|in|ın|un|ün|im|ım|um|üm|m[ae]|d[ıiuü]|y[ıiuü]|s[ıiuü]|l[ae]r)?(?![0-9a-zçğıöşü])"
+                    hit = any(bool(re.search(pat, t)) for t in targets)
                 else:
-                    hit = bool(re.search(rf"(?<![0-9a-zçğıöşü]){re.escape(kw)}", low))
+                    pat = rf"(?<![0-9a-zçğıöşü]){re.escape(kw)}"
+                    hit = any(bool(re.search(pat, t)) for t in targets)
 
             if hit:
                 scores[domain] += weight

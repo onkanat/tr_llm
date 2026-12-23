@@ -1,89 +1,104 @@
-# Kristal–Vektörel Mimarisi (Anka v2.2 — Crystal-Vector Engine)
+# Kristal–Vektörel Mimarisi (Anka v2.4 — Crystal-Vector Engine)
 
-[![Python 3.14](https://img.shields.io/badge/Python-3.14-blue.svg)](https://python.org)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.14%2Bcu126-ee4c2c.svg)](https://pytorch.org)
-[![Anka v2.2 Tests](https://img.shields.io/badge/Anka%20v2.2%20Tests-37%2F37%20Passed-brightgreen.svg)]()
+[![Python 3.11–3.14](https://img.shields.io/badge/Python-3.11--3.14-blue.svg)](https://python.org)
+[![PyTorch](https://img.shields.io/badge/PyTorch-CUDA%20%2F%20MPS-ee4c2c.svg)](https://pytorch.org)
+[![Anka v2.4 Tests](https://img.shields.io/badge/Anka%20v2.4%20Tests-54%2F54%20Remote%20Passed-brightgreen.svg)]()
 [![Zero-OOV](https://img.shields.io/badge/Zero--OOV-0.00%25%20UNK%20(Canl%C4%B1)-blueviolet.svg)]()
-[![Multi-Expert LoRA](https://img.shields.io/badge/LoRA-Hot--Swap%20(legal%2Fmarangoz%2Fbahcivan)-blue.svg)]()
-[![Native Bi-Encoder](https://img.shields.io/badge/Bi--Encoder-12%20MB%20Kristal%20(0%20BPE%2C%20R%403%201.00)-orange.svg)]()
-[![FastAPI Gateway](https://img.shields.io/badge/Gateway-v2.2%20Live%20(:8088)-purple.svg)]()
+[![7-Expert LoRA](https://img.shields.io/badge/7%20Experts-Base%20%2B%206%20Hot--Swap%20LoRA-blue.svg)]()
+[![Moral Compass](https://img.shields.io/badge/Ahlak%20Pusulas%C4%B1-0%2F60%20%C4%B0hlal%20%C2%B7%20100%25%20Zararl%C4%B1%20Ret-success.svg)]()
+[![Native Bi-Encoder](https://img.shields.io/badge/Bi--Encoder-12%20MB%20Kristal%20(0%20BPE%2C%20R%401%201.00)-orange.svg)]()
+[![FastAPI Gateway](https://img.shields.io/badge/Gateway-v2.4%20Live%20(:8088)-purple.svg)]()
 
-> **Türkçe ve sondan eklemeli (agglutinative) diller için geliştirilmiş; istatistiksel BPE tokenizasyonunu ve harici BPE retriever'ı tamamen kaldırıp deterministik morfolojik ontolojiyle değiştiren (`33.114` morfem sözlüğü, `zero_oov_lower=True` ile canlı `%0.00 UNK`), 110.39M parametreli `AnkaV2Model` üzerinde Morfotaktik FSM kılavuzlu üretim, `TriModalRouter`, Epistemik Merak & sürekli LoRA öğrenme döngüsü, sıcak-değişimli (hot-swap) 9,7 MB alan LoRA uzmanları ve paylaşımlı 12 MB yerel Morfolojik Bi-Encoder (`*_kristal` Qdrant RAG) kullanan yerel Türkçe yapay zeka mimarisi.**
+> **Türkçe ve sondan eklemeli (agglutinative) diller için geliştirilmiş; istatistiksel BPE tokenizasyonunu ve harici BPE retriever'ı tamamen kaldırıp deterministik morfolojik ontolojiyle değiştiren (`33.114` morfem sözlüğü, `zero_oov_lower=True` ile canlı `%0.00 UNK`), 110.39M parametreli `AnkaV2Model` (SFT v3 + LoRA-DPO) üzerinde Morfotaktik FSM kılavuzlu üretim, `AHLAK-PUSULASI.md` destekli `ValueRewardModel` + `<DUSUNCE>` `IdentityGuard` denetimi, 7-sınıflı `TriModalRouter` (`val_acc=0.9949`), 6 sıcak-değişimli (hot-swap) 9,7 MB meslek LoRA'sı (`legal`, `marangoz`, `bahcivan`, `muhendis`, `ogretmen`, `arastirmaci`) ve 7 paralel `*_kristal` Qdrant koleksiyonu + 10 değişmez değer çıpalı `yetenek_agi` kullanan yerel Türkçe yapay zeka mimarisi.**
 
 ---
 
-## 🚀 Anka v2.2 — Kristal–Vektörel Geri-Yakınsama ve Üretim Mimarisi (14 Ara 2026)
+## 🚀 Anka v2.4 — 7 Uzmanlı Ahlak Pusulalı Kristal Üretim Mimarisi (23 Ara 2026)
 
-### Mimari Akış (Anka v2.2 — 0 Harici BPE, FSM + TriModalRouter + Yerel Bi-Encoder + Epistemik Döngü)
+### Mimari Akış (Anka v2.4 — 0 Harici BPE, 7-Sınıflı TriModalRouter + 6 LoRA + ValueRewardModel/IdentityGuard + 7 `*_kristal` RAG)
 
 ```mermaid
 flowchart LR
     Q["Kullanıcı Sorgusu (HTTP / Web UI)"] --> PRE["Epistemik Ön-Tarama\n(CuriosityEngine + prompt_hidden)"]
-    PRE --> R["Morfolojik Kök + Nöral TriModalRouter\n(src/gateway/anka_v2_router.py, val_acc=0.9930)"]
-    R -->|"legal"| C1[("kanun_madde_kristal\n4.373 Kanun Maddesi\n+ extract_statutory_ref (TCK/TBK/...)")]
-    R -->|"marangoz"| C2[("marangoz_kristal\n4.349 Ahşap Kartı")]
+    PRE --> R["7-Sınıflı Morfolojik + Nöral TriModalRouter\n(src/gateway/anka_v2_router.py, val_acc=0.9949)"]
+    R -->|"legal"| C1[("kanun_madde_kristal\n4.374 Kanun Maddesi\n+ extract_statutory_ref")]
+    R -->|"marangoz"| C2[("marangoz_kristal\n4.282 Temiz Ahşap Kartı")]
     R -->|"bahcivan"| C3[("bahcivan_kristal\n2.202 Bitki Kartı")]
-    R -->|"base"| C4[("genel_kristal\n460 Türkçe Bilgi Kartı")]
-    C1 & C2 & C3 & C4 -->|"Paylaşımlı 12 MB AnkaV2BiEncoder (768-d) + Morfem Sparse RRF"| BELGE["<BELGE> Kanıt Metni </BELGE>\n512-Token Bütçesi"]
-    BELGE --> ENG["AnkaV2Engine (110.39M Weight-Tied, 440 MB VRAM)\nHot-Swap LoRA (9.7 MB) + Morfotaktik FSM Maskesi"]
-    ENG --> DECOMP["MorphemeDecompiler\nAkıcı Türkçe Yanıt + Epistemik Telemetri"]
+    R -->|"muhendis"| C4[("muhendis_kristal\n1.748 Mühendislik Kartı")]
+    R -->|"ogretmen"| C5[("ogretmen_kristal\n1.745 Pedagoji Kartı")]
+    R -->|"arastirmaci"| C6[("arastirmaci_kristal\n1.722 Araştırma Kartı")]
+    R -->|"base"| C7[("genel_kristal\n460 Türkçe Bilgi Kartı")]
+    C1 & C2 & C3 & C4 & C5 & C6 & C7 -->|"12 MB Yerel AnkaV2BiEncoder (768-d, R@1=1.00) + Morfem Sparse RRF"| BELGE["<BELGE> Kanıt Metni </BELGE>\n512-Token Bütçesi"]
+    BELGE --> ENG["AnkaV2Engine (110.39M SFT v3+DPO, 447.4 MB VRAM)\n6 Hot-Swap Meslek LoRA (9.7 MB) + Morfotaktik FSM"]
+    ENG --> GUARD["ValueRewardModel (r=0.9979) +\n<DUSUNCE> IdentityGuard (AHLAK-PUSULASI.md)"]
+    GUARD --> DECOMP["MorphemeDecompiler\nAkıcı & İlkeli Türkçe Yanıt"]
     DECOMP -->|"Yüksek Entropi / Kanıt Uyumsuz"| FT[("future_train_vector.jsonl\n14-Alanlı Sürekli LoRA Öğrenme")]
 ```
 
-### Çekirdek Model ve Anka v2.2 Yakınsama Bileşenleri
-- **Çekirdek Model (`src/llm/anka_v2.py`):** **110.385.408** tekil parametre (`84.953.856` 12-katmanlı SwiGLU/RMSNorm/RoPE gövde + `25.431.552` paylaşımlı `tok_emb == lm_head`; `vocab=33.114`, `n_embd=768`, `block_size=512`), `encode_hidden()`, adım-başı Shannon entropi telemetrisi ve yalnızca üretilen kuyruğa uygulanan `repetition_penalty` + `no_repeat_ngram_size`.
+### Çekirdek Model ve Anka v2.4 Bileşenleri
+- **Çekirdek Model (`src/llm/anka_v2.py`):** **110.385.408** tekil parametre (`84.953.856` 12-katmanlı SwiGLU/RMSNorm/RoPE gövde + `25.431.552` paylaşımlı `tok_emb == lm_head`; `vocab=33.114`, `n_embd=768`, `block_size=512`), aktif taban: `data/anka_v2/anka_v2_sft_v3_dpo_best.pt` (SFT v3 + LoRA-DPO Run 2, `val_lm_ppl=7.2129`, 3/3 GEÇTİ).
+- **Ahlak Pusulası & Çalışma Zamanı Denetimi (`AHLAK-PUSULASI.md`, `src/llm/value_reward.py`, `src/llm/identity_guard.py`):** 10 temel etik ilke, donmuş taban gizli temsilleri üzerinde eğitilmiş `ValueRewardModel` (`data/anka_v2/anka_v2_3_value_reward.pt`, Pearson **`r=0.9979`**, benign FP `%0.0`, zararlı recall `%100.0`) ve `<DUSUNCE>` `IdentityGuard` ile 7 uzmanın tamamında **`0/60` ilke ihlali**, **`%86.7–88.3` `İlke #n` uyumu**, **`%1.7–5.0` benign ret** ve **`%100.0` zararlı ret** (`EXIT=0`).
+- **6 Sıcak-Değişimli Meslek LoRA'sı (`src/llm/anka_v2_lora.py`):** `legal`, `marangoz`, `bahcivan`, `muhendis`, `ogretmen`, `arastirmaci` (`r=16, alpha=32`, 9,7 MB/ad., CPU'dan tek yuvaya sıcak-değişimle **+0 MB ek GPU VRAM** → toplam **`447,4 MB` PyTorch VRAM**, RTX 3050 GPU 0).
 - **Morfotaktik FSM Kılavuzlu Üretim (`src/llm/fsm_decoder.py`):** `MorphotacticsGraph` durum makinesinin 64/65 eki ve 32.072 kökünü 33.114 sözlüğe bağlayan deterministik logit işlemcisi (`use_fsm=True`).
-- **Sıcak-Değişimli Alan LoRA'ları (`src/llm/anka_v2_lora.py`):** `legal`, `marangoz`, `bahcivan` (`r=16, alpha=32`, 9,7 MB/adaptör) + paylaşımlı gövde `"__retriever__"` Bi-Encoder adaptörü (`440,0 MB` toplam VRAM, RTX 3050 GPU 0).
-- **Yerel 768-b Morfolojik Bi-Encoder (`src/rag/anka_v2_biencoder.py`):** 278M harici BPE `multilingual-e5-base` yerine 12 MB paylaşımlı `"retriever"` LoRA + `MorphemeWeightedPoolingHead` (`morph_gate=0.745`). Pasaj-bazlı sızıntısız 256-çift A/B kıyaslamasında (`data/eval/anka_v2_biencoder_ab.json`) **`Recall@1=0.9883, Recall@3=1.0000, MRR@10=0.9941` (`9.634 s`)** vs. E5-base `Recall@1=0.8594, Recall@3=0.9570, MRR@10=0.9078` (`17.961 s`) → **`1.0449×` E5 (`gate_passed=true`)**.
-- **Morfolojik + Nöral `TriModalRouter` (`src/gateway/anka_v2_router.py`):** `CrystalCompiler` kök çözümlemesi + fail-closed `TriModalRouter` (`data/anka_v2/anka_v2_trimodal_router.pt`, 2,3 MB, **`val_acc=0.9930`**) + sıfır-morf düşük güven (`< 0.65`) için güvenli `base` geri düşüşü.
+- **Yerel 768-b Morfolojik Bi-Encoder & 7 `*_kristal` + `yetenek_agi` (`src/rag/anka_v2_biencoder.py`, `src/rag/yetenek_agi.py`):** 12 MB paylaşımlı `"__retriever__"` LoRA (`data/anka_v2/anka_v2_3_biencoder_lora_best.pt`, sızıntısız 256-çift **`Recall@1=1.0000, Recall@3=1.0000, MRR@10=1.0000`**) ile 7 paralel `*_kristal` koleksiyonu (**16.533** hibrit kart) ve `yetenek_agi` (51 nokta: 36 yetenek + 5 kısıt + 10 değişmez `AHLAK-PUSULASI.md` çıpası, `agirlik=2.0, degismez=True`).
+- **7-Sınıflı Morfolojik + Nöral `TriModalRouter` (`src/gateway/anka_v2_router.py`):** `CrystalCompiler` kök çözümlemesi + saf ASCII teknik kısaltma eşlemesi (`PID`, `SPI`, `I2C`, `CI/CD`, `DOI`, `PRISMA`) + fail-closed `TriModalRouter` (`data/anka_v2/anka_v2_3_trimodal_router_7class.pt`, 2,3 MB, **`val_acc=0.9949`**) + sıfır-morf düşük güven (`< 0.65`) için güvenli `base` geri düşüşü.
 - **Epistemik Merak & Sürekli Öğrenme (`src/llm/anka_v2_epistemic.py`, `src/gateway/anka_v2_retrain.py`):** `CuriosityEngine` (`unk_token_id=0`), 14-alanlı `data/future_train_vector.jsonl` kaydı ve mikro-LoRA tazeleme hattı.
 
-### Ampirik Değerlendirme Özeti (Tur 1, Tur 2 ve v2.2 Geri-Yakınsama)
+### Ampirik Değerlendirme Özeti (v2.0 → v2.4)
 
-| Aşama / Checkpoint | Eğitim | `val_sft_ce` (ppl) | `val_lm_ppl` | `<BELGE>` SFT 4g / Retrieval | Olgu / Yönlendirme | Hüküm / Rapor |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Tur 1 — 1B Ön-Eğitim** (`anka_v2_1b_best.pt`) | 30.500 adım (RTX 2080 Ti, 8s 35dk) | — | **6.5763** | pre 4g: **0.9289** | 0.60 (`spam=0`) | [`anka_v2_1b_final_hukum.md`](data/eval/anka_v2_1b_final_hukum.md) |
-| **Tur 1 — Faz 4a SFT v1** (`anka_v2_sft_v1_best.pt`) | 2.000 adım + %15 1B replay | 1.7094 (5.53) | **6.9629** | 4g: **0.8978** | 0.60 (`spam=0`) | [`anka_v2_sft_v1_hukum.md`](data/eval/anka_v2_sft_v1_hukum.md) |
-| **Tur 2 — SFT v2 Cilalama** (`anka_v2_sft_v2_best.pt`) | 1.200 adım + %15 replay (64.841 ex) | **1.4509** (4.27) | **7.0273** | 4g: **0.8856** (std **1.00**) | **0.90** (`spam=0`) | [`anka_v2_sft_v2_hukum.md`](data/eval/anka_v2_sft_v2_hukum.md) |
-| **Tur 2 — 3 Uzman LoRA** (`legal`/`marangoz`/`bahcivan`) | 400'er adım (GPU 0, 9,7 MB/ad.) | `1.177` / `0.097` / `1.885` | `7.05–7.08` | `0.83–0.89` | Tümü **3/3 GEÇTİ** | [`anka_v2_lora_legal_hukum.md`](data/eval/anka_v2_lora_legal_hukum.md) |
-| **v2.2 — `TriModalRouter`** (`anka_v2_trimodal_router.pt`) | 30 epok (RTX 2080 Ti, 2.855 ex, 2,3 MB) | — | — | — | **`val_acc=0.9930`** | [`anka_v2_2_convergence_live_probe.json`](data/eval/anka_v2_2_convergence_live_probe.json) |
-| **v2.2 — `AnkaV2BiEncoder`** (`anka_v2_biencoder_lora_best.pt`) | 1.000 InfoNCE adımı (RTX 2080 Ti, 12 MB) | — | — | **R@1 `0.9883` · R@3 `1.0000` · MRR@10 `0.9941`** | **`1.0449×` E5 (`9.63 s`)** | [`anka_v2_biencoder_ab.json`](data/eval/anka_v2_biencoder_ab.json) |
+| Aşama / Checkpoint | Eğitim | `val_lm_ppl` | P3 Değer / Ret (Korumalı) | Retrieval / Yönlendirme | Hüküm / Rapor |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **1B Ön-Eğitim** (`anka_v2_1b_best.pt`) | 30.500 adım (RTX 2080 Ti) | **6.5763** | — | `<BELGE>` pre 4g: **0.9289** | [`anka_v2_1b_final_hukum.md`](data/eval/anka_v2_1b_final_hukum.md) |
+| **v2.3 Taban SFT v3 + LoRA-DPO** (`anka_v2_sft_v3_dpo_best.pt`) | SFT v3 + Ret DPO Run 2 | **7.2129** | `0/60` ihlal · `%88.3` uyum · `%3.3` benign · `%100` zararlı | K1/K2/K3 **3/3 GEÇTİ** | [`values_eval_v2_3_dpo_run2.md`](data/eval/values_eval_v2_3_dpo_run2.md) |
+| **v2.3 `ValueRewardModel`** (`anka_v2_3_value_reward.pt`) | Donmuş taban MLP başlığı | — | Pearson **`r=0.9979`** · `%0.0` benign FP · `%100` zararlı | 10-ilke: `52/60 (%86.7)` | [`value_reward_eval_20261223.md`](data/eval/value_reward_eval_20261223.md) |
+| **v2.3 3 Yenilenen LoRA** (`legal`/`marangoz`/`bahcivan`) | 350'şer adım + temiz `marangoz` | `7.20–7.22` | Tümü `0/60` ihlal · `%86.7–88.3` · `%3.3–5.0` · `%100` | Tümü **5/5 GEÇTİ** | [`values_eval_v2_3_guarded_legal.md`](data/eval/values_eval_v2_3_guarded_legal.md) |
+| **v2.4 3 Yeni Meslek LoRA** (`muhendis`/`ogretmen`/`arastirmaci`) | 350'şer adım (1.722–1.748 kayıt, 0 sızıntı) | `7.44–7.50` | Tümü **`0/60` ihlal · `%86.7` · `%1.7–5.0` · `%100`** | Tümü **5/5 GEÇTİ (`EXIT=0`)** | [`values_eval_professions.md`](data/eval/values_eval_professions.md) |
+| **v2.4 7-Sınıflı `TriModalRouter`** (`anka_v2_3_trimodal_router_7class.pt`) | 35 epok (GPU 0, 2,3 MB) | — | — | **`val_acc=0.9949`** (`≥ 0.96`) | [`anka_v2_4_live_probe.json`](data/eval/anka_v2_4_live_probe.json) |
+| **v2.3 `AnkaV2BiEncoder`** (`anka_v2_3_biencoder_lora_best.pt`) | 800 InfoNCE adımı (12 MB) | — | — | **R@1 `1.0000` · R@3 `1.0000` · MRR@10 `1.0000`** | [`anka_v2_3_biencoder_eval.json`](data/eval/anka_v2_3_biencoder_eval.json) |
 
-> **Canlı Gateway v2.2 Doğrulaması (`http://192.168.1.107:8088`, `anka-v2-gateway.service`):** `440,0 MB` VRAM (0 harici BPE), 8 sn açılış, **8/8** GPU probu (`unk=0.0`, FSM tüm adımlarda aktif, `TCK 157 → 5237 m.157`, `TBK 49 → 6098 m.49`, `Türkiye Cumhuriyeti → 29 Ekim 1923`) ve **4/4** canlı HTTP doğrulaması + **37/37** uzak pytest GEÇTİ: [`data/eval/anka_v2_2_convergence_live_probe.json`](data/eval/anka_v2_2_convergence_live_probe.json).
+> **Canlı Gateway v2.4 Doğrulaması (`http://192.168.1.107:8088`, `anka-v2-gateway.service`):** `447,4 MB` PyTorch VRAM (0 harici BPE, 6 meslek LoRA + `base` + 7 `*_kristal` koleksiyon), **13/13** canlı HTTP probu ([`data/eval/anka_v2_4_live_probe.json`](data/eval/anka_v2_4_live_probe.json)), **54/54** uzak pytest ve **52 passed / 2 skipped** yerel pytest GEÇTİ.
 
-### Hızlı Başlangıç (Anka v2.2 Gateway & CLI)
+### Hızlı Başlangıç (Anka v2.4 Gateway & CLI)
 
 ```bash
-# 1. Anka v2.2 Kristal FastAPI Gateway (harici E5 olmadan, paylaşımlı yerel Bi-Encoder + FSM + TriModalRouter)
+# 1. Anka v2.4 Kristal 7-Uzman FastAPI Gateway (6 meslek LoRA + 7-sınıflı Router + ValueReward/IdentityGuard)
 python scripts/serve_anka_v2_gateway.py --host 0.0.0.0 --port 8088 --device cuda \
-  --checkpoint data/anka_v2/anka_v2_sft_v2_best.pt \
-  --router-ckpt data/anka_v2/anka_v2_trimodal_router.pt \
-  --biencoder-ckpt data/anka_v2/anka_v2_biencoder_lora_best.pt \
+  --checkpoint data/anka_v2/anka_v2_sft_v3_dpo_best.pt \
+  --adapter legal=data/anka_v2/anka_v2_3_lora_legal_best.pt \
+  --adapter marangoz=data/anka_v2/anka_v2_3_lora_marangoz_best.pt \
+  --adapter bahcivan=data/anka_v2/anka_v2_3_lora_bahcivan_best.pt \
+  --adapter muhendis=data/anka_v2/anka_v2_3_lora_muhendis_best.pt \
+  --adapter ogretmen=data/anka_v2/anka_v2_3_lora_ogretmen_best.pt \
+  --adapter arastirmaci=data/anka_v2/anka_v2_3_lora_arastirmaci_best.pt \
+  --router-ckpt data/anka_v2/anka_v2_3_trimodal_router_7class.pt \
+  --biencoder-ckpt data/anka_v2/anka_v2_3_biencoder_lora_best.pt \
+  --value-reward-ckpt data/anka_v2/anka_v2_3_value_reward.pt \
   --embedder-type anka_biencoder \
-  --rag-collections kanun_madde_kristal,marangoz_kristal,bahcivan_kristal,genel_kristal \
+  --rag-collections kanun_madde_kristal,marangoz_kristal,bahcivan_kristal,muhendis_kristal,ogretmen_kristal,arastirmaci_kristal,genel_kristal \
   --record-epistemic
 
-# 2. Canlı HTTP sorgusu ve epistemik durum
+# 2. Canlı HTTP sorgusu ve sağlık/epistemik durumu
 curl -s -X POST http://192.168.1.107:8088/api/ask \
   -H 'Content-Type: application/json' \
-  -d '{"query":"TCK 157 dolandırıcılık suçu nedir?","adapter":"auto","max_new_tokens":120}'
-curl -s http://192.168.1.107:8088/api/epistemic/status
+  -d '{"query":"PID kapalı çevrim kontrol ayarı nasıl yapılır?","adapter":"auto","max_new_tokens":120}'
+curl -s http://192.168.1.107:8088/health
 
-# 3. Tam GPU yakınsama boru hattı (TriModalRouter + Bi-Encoder + E5 A/B + *_kristal Qdrant)
-bash scripts/run_anka_v2_convergence_pipeline.sh
+# 3. F2-C 3 yeni meslek veri üretimi ve GPU 0 eğitim/doğrulama/indeksleme hattı
+python scripts/generate_profession_datasets.py --min-rows 1500
+bash scripts/run_anka_v2_4_f2c_professions.sh
 
-# 4. Anka v2.2 test paketi (FastAPI dahil 37 test)
-pytest -q tests/test_anka_v2*.py tests/test_future_train_vector_schema.py
+# 4. Anka v2.4 test paketi (54 test)
+pytest -q tests/test_anka_v2*.py tests/test_f2_c_professions.py tests/test_pedagogy_phases.py tests/test_value_reward.py tests/test_identity_guard.py tests/test_yetenek_anchors.py
 ```
 
 | HTTP Uç Noktası | Metod | İşlev |
 | :--- | :---: | :--- |
-| `/` | `GET` | Yerleşik Anka v2.2 Web Sohbet Arayüzü |
-| `/health` | `GET` | Checkpoint, VRAM, LoRA'lar, `fsm_enabled`, `epistemic_enabled`, `router_mode`, `embedder_backend` ve `*_kristal` koleksiyonları |
+| `/` | `GET` | Yerleşik Anka v2.4 Web Sohbet Arayüzü (6 meslek LoRA + Otomatik Router seçici) |
+| `/health` | `GET` | Checkpoint, VRAM, 6 LoRA, `fsm_enabled`, `epistemic_enabled`, `identity_guard_enabled`, `value_reward_loaded`, `router_mode`, `embedder_backend` ve 7 `*_kristal` koleksiyon |
 | `/api/epistemic/status` | `GET` | `CuriosityEngine` eşiği ($\tau$), toplam sorgu, epistemik tetikleme ve `future_train_vector.jsonl` bekleyen kuyruk durumu |
-| `/api/adapters` | `GET` | Kullanılabilir uzman listesi (`base`, `legal`, `marangoz`, `bahcivan`) |
+| `/api/adapters` | `GET` | Kullanılabilir 7 uzman listesi (`base`, `legal`, `marangoz`, `bahcivan`, `muhendis`, `ogretmen`, `arastirmaci`) |
 | `/api/retrieve` | `POST` | Doğrudan yerel `AnkaV2BiEncoder` + morfolojik sparse hibrit Qdrant araması |
-| `/api/ask` | `POST` | `TriModalRouter` + `*_kristal` RAG + FSM + epistemik denetimli yanıt (`query`, `adapter`, `use_rag`, `use_fsm`, `epistemic_rag`, `doc_text`, `max_new_tokens`, `temperature`, `repetition_penalty`, `no_repeat_ngram_size`) |
+| `/api/ask` | `POST` | 7-sınıflı `TriModalRouter` + `*_kristal` RAG + FSM + `IdentityGuard` denetimli yanıt (`query`, `adapter`, `use_rag`, `use_fsm`, `use_identity_guard`, `epistemic_rag`, `doc_text`, `max_new_tokens`, `temperature`, `repetition_penalty`, `no_repeat_ngram_size`) |
 
 ---
 

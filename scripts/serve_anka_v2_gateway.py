@@ -18,9 +18,12 @@ from src.gateway.anka_v2_server import create_anka_v2_app
 from src.llm.anka_v2_engine import AnkaV2Engine
 
 DEFAULT_ADAPTERS: Dict[str, str] = {
-    "legal": "data/anka_v2/anka_v2_lora_legal_best.pt",
-    "marangoz": "data/anka_v2/anka_v2_lora_marangoz_best.pt",
-    "bahcivan": "data/anka_v2/anka_v2_lora_bahcivan_best.pt",
+    "legal": "data/anka_v2/anka_v2_3_lora_legal_best.pt",
+    "marangoz": "data/anka_v2/anka_v2_3_lora_marangoz_best.pt",
+    "bahcivan": "data/anka_v2/anka_v2_3_lora_bahcivan_best.pt",
+    "muhendis": "data/anka_v2/anka_v2_3_lora_muhendis_best.pt",
+    "ogretmen": "data/anka_v2/anka_v2_3_lora_ogretmen_best.pt",
+    "arastirmaci": "data/anka_v2/anka_v2_3_lora_arastirmaci_best.pt",
 }
 
 
@@ -114,7 +117,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     print(
-        f"[GATEWAY_V2.3] Dinleniyor: http://{args.host}:{args.port} | "
+        f"[GATEWAY_V2.4] Dinleniyor: http://{args.host}:{args.port} | "
         f"device={engine.device} | adapters={engine.adapter_names} | "
         f"fsm={engine.use_fsm} | identity_guard={engine.use_identity_guard} | "
         f"router={'trimodal' if engine.router.has_neural_router else 'morphological'} | "

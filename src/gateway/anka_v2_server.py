@@ -19,7 +19,7 @@ class AskRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
     adapter: str = Field(
         default="auto",
-        description="auto | base | legal | marangoz | bahcivan",
+        description="auto | base | legal | marangoz | bahcivan | muhendis | ogretmen | arastirmaci",
     )
     use_rag: Optional[bool] = Field(
         default=None,
@@ -95,6 +95,9 @@ WEB_UI_HTML = """<!DOCTYPE html>
         <option value="legal">Hukuk LoRA</option>
         <option value="marangoz">Marangoz LoRA</option>
         <option value="bahcivan">Bahçıvan LoRA</option>
+        <option value="muhendis">Mühendis LoRA</option>
+        <option value="ogretmen">Öğretmen LoRA</option>
+        <option value="arastirmaci">Araştırmacı LoRA</option>
       </select>
     </label>
     <label style="font-size:12px;color:var(--muted);">RAG:
@@ -110,11 +113,11 @@ WEB_UI_HTML = """<!DOCTYPE html>
   </div>
 </header>
 <main id="chat">
-  <div class="msg bot">Merhaba! Anka v2 (110M Türkçe morfolojik çekirdek + Hukuk / Marangoz / Bahçıvan LoRA + Semantik/Morfolojik Qdrant RAG) hazır. Bir soru yazın.</div>
+  <div class="msg bot">Merhaba! Anka v2.4 (110M Türkçe morfolojik çekirdek + 6 Meslek LoRA: Hukuk / Marangoz / Bahçıvan / Mühendis / Öğretmen / Araştırmacı + Ahlak Pusulası &amp; Kristal RAG) hazır. Bir soru yazın.</div>
 </main>
 <footer>
   <div class="composer">
-    <textarea id="q" placeholder="Örn: İş sözleşmesi feshinde ihbar süresi nedir? / Zımpara numarası nasıl seçilir? / Gül budama zamanı nedir?"></textarea>
+    <textarea id="q" placeholder="Örn: İş sözleşmesi feshinde ihbar süresi? / Zımpara numarası? / Gül budama? / PID kontrol? / Sokratik soru? / Hipotez ve p-değeri?"></textarea>
     <button id="sendBtn" class="primary" onclick="send()">Gönder</button>
   </div>
 </footer>
@@ -199,7 +202,7 @@ loadHealth();
 
 def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
     """Verilen AnkaV2Engine örneği üzerine thread-safe FastAPI gateway kurar."""
-    app = FastAPI(title="Anka v2.3 Multi-Expert RAG & Moral Compass Gateway", version="2.3.0")
+    app = FastAPI(title="Anka v2.4 Multi-Expert RAG & Moral Compass Gateway", version="2.4.0")
     infer_lock = threading.Lock()
     started_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -217,7 +220,7 @@ def create_anka_v2_app(engine: AnkaV2Engine) -> FastAPI:
         return {
             "status": "ok",
             "arch": "anka_v2",
-            "version": "2.3.0",
+            "version": "2.4.0",
             "started_utc": started_utc,
             "checkpoint": engine.checkpoint_path,
             "device": str(engine.device),

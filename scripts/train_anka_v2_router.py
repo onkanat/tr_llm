@@ -26,7 +26,7 @@ if REPO_ROOT not in sys.path:
 from src.compiler.core import CrystalCompiler
 from src.compiler.lexicon import LexiconManager
 from src.compiler.morphotactics import build_default_graph
-from src.gateway.anka_v2_router import AnkaV2TriModalRouter, EXPERT_NAMES_V2
+from src.gateway.anka_v2_router import AnkaV2TriModalRouter, EXPERT_NAMES_V2, EXPERT_NAMES_V2_7
 from src.llm.anka_v2 import AnkaV2Model
 from src.llm.anka_v2_epistemic import AnkaV2EpistemicMonitor
 from src.llm.router import TriModalRouter
@@ -85,12 +85,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--legal-jsonl", default="data/pedagogy/legal_canonical_sft_v3.jsonl")
     p.add_argument("--marangoz-jsonl", default="data/pedagogy/marangoz_canonical_sft.jsonl")
     p.add_argument("--bahcivan-jsonl", default="data/pedagogy/bahcivan_arena.jsonl")
+    p.add_argument("--muhendis-jsonl", default="", help="Opsiyonel 7-sınıflı router için mühendis SFT JSONL")
+    p.add_argument("--ogretmen-jsonl", default="", help="Opsiyonel 7-sınıflı router için öğretmen SFT JSONL")
+    p.add_argument("--arastirmaci-jsonl", default="", help="Opsiyonel 7-sınıflı router için araştırmacı SFT JSONL")
     p.add_argument("--max-per-domain", type=int, default=600)
     p.add_argument("--val-ratio", type=float, default=0.15)
     p.add_argument("--router-dim", type=int, default=256)
     p.add_argument("--epochs", type=int, default=25)
     p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--min-val-acc", type=float, default=0.0, help="Pozitifse bu doğrulama eşiği altında hata döner")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--device", default="auto")
     return p.parse_args(argv)
@@ -126,13 +130,20 @@ def train_router(args: argparse.Namespace) -> Dict[str, Any]:
         device=device,
     )
 
-    domain_files = {
+    use_seven_class = bool(args.muhendis_jsonl or args.ogretmen_jsonl or args.arastirmaci_jsonl)
+    expert_names = EXPERT_NAMES_V2_7 if use_seven_class else EXPERT_NAMES_V2
+
+    domain_files: Dict[str, str] = {
         "base": args.base_jsonl,
         "legal": args.legal_jsonl,
         "marangoz": args.marangoz_jsonl,
         "bahcivan": args.bahcivan_jsonl,
     }
-    label_map = {name: idx for idx, name in enumerate(EXPERT_NAMES_V2)}
+    if use_seven_class:
+        domain_files["muhendis"] = args.muhendis_jsonl
+        domain_files["ogretmen"] = args.ogretmen_jsonl
+        domain_files["arastirmaci"] = args.arastirmaci_jsonl
+    label_map = {name: idx for idx, name in enumerate(expert_names)}
 
     features_p: List[torch.Tensor] = []
     features_m: List[torch.Tensor] = []
@@ -168,9 +179,9 @@ def train_router(args: argparse.Namespace) -> Dict[str, Any]:
         merak_dim=model.config.n_embd,
         rag_dim=model.config.n_embd,
         router_dim=args.router_dim,
-        num_experts=len(EXPERT_NAMES_V2),
+        num_experts=len(expert_names),
         top_k=2,
-        expert_names=list(EXPERT_NAMES_V2),
+        expert_names=list(expert_names),
     ).to(device)
 
     opt = torch.optim.AdamW(router.parameters(), lr=args.lr, weight_decay=1e-2)
@@ -209,20 +220,41 @@ def train_router(args: argparse.Namespace) -> Dict[str, Any]:
     if best_state is not None:
         router.load_state_dict(best_state)
 
+    router.eval()
+    per_class_val_acc: Dict[str, float] = {}
+    with torch.no_grad():
+        pv = P_all[val_idx].to(device)
+        mv = M_all[val_idx].to(device)
+        yv = Y_all[val_idx].to(device)
+        v_logits = router.w_g(router.layer_norm(router.w_p(pv) + router.w_m(mv)))
+        preds = torch.argmax(v_logits, dim=-1)
+        for idx, ename in enumerate(expert_names):
+            mask = yv == idx
+            if int(mask.sum().item()) > 0:
+                per_class_val_acc[ename] = round(float((preds[mask] == yv[mask]).float().mean().item()), 4)
+
     meta = {
         "base_checkpoint": args.checkpoint,
+        "num_experts": len(expert_names),
+        "expert_names": list(expert_names),
         "total_samples": len(labels),
         "train_samples": int(len(train_idx)),
         "val_samples": int(len(val_idx)),
         "per_domain_counts": per_domain_counts,
         "best_val_acc": round(best_val_acc, 4),
+        "per_class_val_acc": per_class_val_acc,
         "epochs": args.epochs,
     }
     AnkaV2TriModalRouter.save_trained_router(router, args.save_path, extra_meta=meta)
     print(
-        f"[ROUTER_V2] Kaydedildi: {args.save_path} | val_acc={best_val_acc:.4f} | counts={per_domain_counts}",
+        f"[ROUTER_V2] Kaydedildi: {args.save_path} | classes={len(expert_names)} | "
+        f"val_acc={best_val_acc:.4f} | per_class={per_class_val_acc} | counts={per_domain_counts}",
         flush=True,
     )
+    if args.min_val_acc > 0.0 and best_val_acc < args.min_val_acc:
+        raise RuntimeError(
+            f"Router doğrulama kapısı GEÇEMEDİ: val_acc={best_val_acc:.4f} < {args.min_val_acc:.4f}"
+        )
     return {"save_path": args.save_path, "best_val_acc": best_val_acc, "meta": meta}
 
 

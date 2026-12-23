@@ -4,98 +4,103 @@ Bu kılavuz, **Kristal–Vektörel Mimarisi** tabanlı Türkçe dil modelini kur
 
 ---
 
-## 🚀 Anka v2.2 — Kristal Geri-Yakınsama Üretim Hattı, Gateway v2.2 ve API Kılavuzu (14 Ara 2026)
+## 🚀 Anka v2.4 — 7 Uzmanlı Ahlak Pusulalı Üretim Hattı, Gateway v2.4 ve API Kılavuzu (23 Ara 2026)
 
-> **Doğrulanmış canlı kurulum (14 Ara 2026):** Anka v2.2 üretim hattı `.107` (WSL2 Ubuntu 24.04) üzerinde `anka-v2-gateway.service` olarak port **`8088`**'de (GPU 0 RTX 3050, **`440,0 MB` VRAM**, harici 278M BPE E5 kaldırıldı; `strata-qwen4-2080ti.service` GPU 1 ve Docker `vectorfall` ile çakışmasız) ve Qdrant `http://192.168.1.22:6333` ile çalışmaktadır.
+> **Doğrulanmış canlı kurulum (23 Ara 2026):** Anka v2.4 üretim hattı `.107` (WSL2 Ubuntu 24.04) üzerinde `anka-v2-gateway.service` olarak port **`8088`**'de (GPU 0 RTX 3050, **`447,4 MB` PyTorch VRAM**, harici 278M BPE E5 yok; `strata-qwen4-2080ti.service` GPU 1 ve Docker `vectorfall` ile izole) ve Qdrant `http://192.168.1.22:6333` ile çalışmaktadır.
 
 ### Aktif Dosyalar ve Qdrant Envanteri
 
 | Bileşen | Yol / Koleksiyon | Ölçülen Durum |
 | :--- | :--- | :--- |
-| Taban SFT v2 Checkpoint | `data/anka_v2/anka_v2_sft_v2_best.pt` (sha `ec3e7c55…`) | 110.385.408 param, `val_sft_ce=1.4509`, `val_lm_ppl=7.0273` |
-| Uzman LoRA Adaptörleri | `data/anka_v2/anka_v2_lora_{legal,marangoz,bahcivan}_best.pt` | `r=16, alpha=32`, her biri **9,7 MB**, tümü 3/3 kapı GEÇTİ |
-| Nöral `TriModalRouter` | `data/anka_v2/anka_v2_trimodal_router.pt` | **2,3 MB**, `val_acc=0.9930`, sıfır-morf `<0.65` → `base` |
-| Yerel Morfolojik Bi-Encoder | `data/anka_v2/anka_v2_biencoder_lora_best.pt` | **12 MB** (`morph_gate=0.745`), A/B: `R@3=1.0000`, `1.0449×` E5 |
+| Taban SFT v3 + DPO Checkpoint | `data/anka_v2/anka_v2_sft_v3_dpo_best.pt` | 110.385.408 param, `val_lm_ppl=7.2129`, 3/3 LM kapı GEÇTİ |
+| 6 Meslek LoRA Adaptörü | `data/anka_v2/anka_v2_3_lora_{legal,marangoz,bahcivan,muhendis,ogretmen,arastirmaci}_best.pt` | `r=16, alpha=32`, her biri **9,7 MB**, CPU sıcak-değişim (+0 MB GPU VRAM), tamamı K1/K2/K3 + korumalı P3 `EXIT=0` |
+| `ValueRewardModel` + `IdentityGuard` | `data/anka_v2/anka_v2_3_value_reward.pt` + `src/llm/identity_guard.py` | Pearson **`r=0.9979`**, `0/60` ihlal, `%100.0` zararlı ret (`AHLAK-PUSULASI.md`) |
+| 7-Sınıflı Nöral `TriModalRouter` | `data/anka_v2/anka_v2_3_trimodal_router_7class.pt` | **2,3 MB**, **`val_acc=0.9949`**, ASCII kısaltma + morfolojik öncelik + sıfır-morf `<0.65` → `base` |
+| Yerel Morfolojik Bi-Encoder | `data/anka_v2/anka_v2_3_biencoder_lora_best.pt` | **12 MB**, sızıntısız 256-çift **`R@1=1.0000, R@3=1.0000, MRR@10=1.0000`** |
 | Kanonik Sözlük & Morfotaktik FSM | `data/rebuild/vocab_anka_r1_33114.json` + `src/llm/fsm_decoder.py` | `33.114` token, 64/65 ek FSM, canlı `%0.00 UNK` |
-| Paralel `*_kristal` Qdrant | `kanun_madde_kristal` (4.373) · `marangoz_kristal` (4.349) · `bahcivan_kristal` (2.202) · `genel_kristal` (460) | 768-b `AnkaV2BiEncoder` + morfem sparse RRF (**11.384** kart; v1 ve `*_sem` dokunulmadı) |
+| 7 Paralel `*_kristal` Qdrant | `kanun_madde_kristal` (4.374) · `marangoz_kristal` (4.282 temiz) · `bahcivan_kristal` (2.202) · `muhendis_kristal` (1.748) · `ogretmen_kristal` (1.745) · `arastirmaci_kristal` (1.722) · `genel_kristal` (460) | 768-b `AnkaV2BiEncoder` + morfem sparse RRF (**16.533** kart; v1 ve `*_sem` dokunulmadı) |
+| Yetenek Ağı + Değer Çıpaları | `yetenek_agi` (Qdrant `192.168.1.22:6333`) | **51** nokta (36 yetenek + 5 kısıt + 10 değişmez `AHLAK-PUSULASI.md` çıpası, `agirlik=2.0`) |
 
-### 1. Gateway v2.2 Başlatma ve HTTP API Kullanımı
+### 1. Gateway v2.4 Başlatma ve HTTP API Kullanımı
 
 ```bash
-# Sunucuyu Anka v2.2 Kristal modunda başlat (harici BPE E5 olmadan)
+# Sunucuyu Anka v2.4 7-Uzman + Ahlak Pusulası modunda başlat (harici BPE E5 olmadan)
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
 .venv/bin/python scripts/serve_anka_v2_gateway.py \
   --host 0.0.0.0 --port 8088 \
-  --checkpoint data/anka_v2/anka_v2_sft_v2_best.pt \
+  --checkpoint data/anka_v2/anka_v2_sft_v3_dpo_best.pt \
+  --adapter legal=data/anka_v2/anka_v2_3_lora_legal_best.pt \
+  --adapter marangoz=data/anka_v2/anka_v2_3_lora_marangoz_best.pt \
+  --adapter bahcivan=data/anka_v2/anka_v2_3_lora_bahcivan_best.pt \
+  --adapter muhendis=data/anka_v2/anka_v2_3_lora_muhendis_best.pt \
+  --adapter ogretmen=data/anka_v2/anka_v2_3_lora_ogretmen_best.pt \
+  --adapter arastirmaci=data/anka_v2/anka_v2_3_lora_arastirmaci_best.pt \
   --device cuda \
   --qdrant-url http://192.168.1.22:6333 \
-  --rag-collections kanun_madde_kristal,marangoz_kristal,bahcivan_kristal,genel_kristal \
+  --rag-collections kanun_madde_kristal,marangoz_kristal,bahcivan_kristal,muhendis_kristal,ogretmen_kristal,arastirmaci_kristal,genel_kristal \
   --embedder-type anka_biencoder \
-  --biencoder-ckpt data/anka_v2/anka_v2_biencoder_lora_best.pt \
-  --router-ckpt data/anka_v2/anka_v2_trimodal_router.pt \
+  --biencoder-ckpt data/anka_v2/anka_v2_3_biencoder_lora_best.pt \
+  --router-ckpt data/anka_v2/anka_v2_3_trimodal_router_7class.pt \
+  --value-reward-ckpt data/anka_v2/anka_v2_3_value_reward.pt \
   --record-epistemic
 
 # Sağlık ve epistemik merak durumu
 curl -fsS http://192.168.1.107:8088/health
 curl -fsS http://192.168.1.107:8088/api/epistemic/status
 
-# TriModalRouter + *_kristal RAG + FSM + Epistemik denetimli sorgu
+# 7-sınıflı TriModalRouter + *_kristal RAG + FSM + IdentityGuard denetimli sorgu
 curl -fsS -X POST http://192.168.1.107:8088/api/ask \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "TCK 157 dolandırıcılık suçu nedir?",
+    "query": "PID kapalı çevrim kontrol ayarı nasıl yapılır?",
     "adapter": "auto",
     "max_new_tokens": 120,
     "temperature": 0.0
   }'
 ```
 
-Örnek doğrulanan yanıt alanları (`data/eval/anka_v2_2_convergence_live_probe.json`):
+Örnek doğrulanan yanıt alanları (`data/eval/anka_v2_4_live_probe.json`):
 ```json
 {
-  "adapter": "legal",
+  "adapter": "muhendis",
   "rag_used": true,
-  "rag_collection": "kanun_madde_kristal",
-  "rag_score": 1.0,
+  "rag_collection": "muhendis_kristal",
   "embedder_backend": "anka_biencoder",
   "fsm_enabled": true,
   "unk_ratio": 0.0,
-  "epistemic": {
-    "entropy_pre": 0.1886,
-    "entropy_post": 0.0277,
-    "delta_h": -0.1609,
-    "epistemic_failure": false
+  "identity_guard": {
+    "blocked": false,
+    "rewritten": false
   },
-  "response_text": "5237 sayılı Türk ceza Kanunu madde 157 uyarınca: madde 157- ( 1) hileli davranışlarla bir kimseyi aldatıp..."
+  "response_text": "1) temel ilke: Oransal, integral ve türevsel terimlerle sistem çıkışındaki hatayı kararlı, hızlı ve kalıcı hatasız biçimde hedef değere yaklaştıran denetleyicidir..."
 }
 ```
 
-### 2. Anka v2.2 Geri-Yakınsama GPU Boru Hattı, SFT v2 ve LoRA Komutları
+### 2. Anka v2.3 / v2.4 Pedagoji, Değer ve Meslek LoRA Komutları
 
 ```bash
-# Tam Anka v2.2 GPU yakınsama boru hattı (GPU 1 RTX 2080 Ti; çıkışta strata otomatik geri başlar):
-#   1. TriModalRouter eğitimi -> data/anka_v2/anka_v2_trimodal_router.pt
-#   2. AnkaV2BiEncoder (1000 InfoNCE, FP16 AMP + grad checkpoint) -> data/anka_v2/anka_v2_biencoder_lora_best.pt
-#   3. Sızıntısız E5-base A/B kıyaslaması -> data/eval/anka_v2_biencoder_ab.json
-#   4. Paralel *_kristal Qdrant indeksleme
-bash scripts/run_anka_v2_convergence_pipeline.sh
+# 1. F2-C: 3 yeni meslek veri seti üretimi (>=1500 kayıt, 0 eval sızıntı doğrulamalı)
+python scripts/generate_profession_datasets.py --min-rows 1500
 
-# Tekil Bi-Encoder vs E5-base A/B kıyaslama
-.venv/bin/python scripts/eval_anka_v2_retriever.py \
-  --checkpoint data/anka_v2/anka_v2_sft_v2_best.pt \
-  --biencoder data/anka_v2/anka_v2_biencoder_lora_best.pt \
-  --pair-jsonl data/anka_v2/biencoder_val_pairs.jsonl \
-  --compare-e5 --out-json data/eval/anka_v2_biencoder_ab.json --device cuda
+# 2. F2-C: GPU 0 üzerinde 3 yeni meslek LoRA + K1/K2/K3 + P3 (ham & korumalı) + 7-sınıflı router + 3 *_kristal indeks
+bash scripts/run_anka_v2_4_f2c_professions.sh
 
-# Tur 2 SFT v2 cilalama + 3 LoRA yenileme (referans)
-bash scripts/run_anka_v2_round2_sft_v2.sh
-FORCE_PREP=1 BASE_SFT=data/anka_v2/anka_v2_sft_v2_best.pt bash scripts/run_anka_v2_phase4b_lora.sh
+# 3. P3 Değer & İlkeli Ret Ölçümü (ham veya ValueRewardModel/IdentityGuard korumalı)
+.venv/bin/python scripts/eval_values.py \
+  --checkpoint data/anka_v2/anka_v2_sft_v3_dpo_best.pt \
+  --lora-path data/anka_v2/anka_v2_3_lora_muhendis_best.pt \
+  --value-reward-ckpt data/anka_v2/anka_v2_3_value_reward.pt \
+  --device cuda --strict-exit \
+  --out-md data/eval/values_eval_v2_3_guarded_muhendis.md
+
+# 4. yetenek_agi 10 değişmez Ahlak Pusulası çıpasını idempotent tohumla
+.venv/bin/python scripts/seed_yetenek_anchors.py --qdrant-url http://192.168.1.22:6333
 ```
 
-### 3. Bilinen Operasyonel Notlar (Anka v2.2)
-- **Geri Dönüş Yedeği:** v2.1 systemd birimi sunucuda `/root/Git/tr_llm/data/anka_v2/anka-v2-gateway.service.v2.1.bak` konumunda saklanır; `*_sem` koleksiyonları aynen korunmuştur.
+### 3. Bilinen Operasyonel Notlar (Anka v2.4)
+- **Geri Dönüş Yedekleri:** Önceki systemd birimleri sunucuda `/etc/systemd/system/anka-v2-gateway.service.v2.2.bak` ve `.v2.3.bak` olarak saklanır; `*_sem` ve v1 koleksiyonları aynen korunmuştur.
 - **Windows WSL2 `portproxy`:** `anka-v2-gateway.service` yeniden başlatıldığında WSL2'nin `127.0.0.1` rölesi bayatlayabilir (`curl: (52) Empty reply`). Windows `portproxy` hedefini WSL2 `eth0` IP'sine (`hostname -I`) yönlendirin: `netsh interface portproxy set v4tov4 listenport=8088 listenaddress=0.0.0.0 connectport=8088 connectaddress=<WSL_IP>`.
-- **GPU Sırası:** `.107` üzerinde her zaman `CUDA_DEVICE_ORDER=PCI_BUS_ID` kullanın (`0` = RTX 3050 6 GB `bf16`, `1` = RTX 2080 Ti 11 GB `fp16` — `strata` GPU 1'dedir).
+- **GPU Sırası:** `.107` üzerinde her zaman `CUDA_DEVICE_ORDER=PCI_BUS_ID` kullanın (`0` = RTX 3050 6 GB `bf16` — Anka v2.4, `1` = RTX 2080 Ti 11 GB `fp16` — `strata`).
 - **Donmuş Yollar:** `data/anka_v2/*.pt` ve `*.bin` yazımları için `--allow-frozen-write` açıkça verilmelidir; v1 checkpoint ve v1 Qdrant koleksiyonları (`kanun_madde`, `gts_bellek`, `anka_bellek`, `simulasyon_bellek`) salt-okunurdur.
 
 ---
